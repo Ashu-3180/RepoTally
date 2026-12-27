@@ -1,0 +1,553 @@
+{
+  "schema_version": "1.0.0",
+  "document_type": "project_context_and_architecture_reference",
+  "project_identity": {
+    "repository_name": "RepoTally",
+    "formal_project_title": "GitHub Analytics Platform",
+    "repository_url": "https://github.com/Ashu-3180/RepoTally",
+    "owner": "Ashu-3180",
+    "copyright_holder": "Asif Ahamad",
+    "license": "MIT",
+    "project_type": "Local-first API-driven data engineering and analytics platform"
+  },
+  "executive_summary": {
+    "problem": "GitHub repository information and activity are exposed through external API resources and change over time. The project demonstrates how to acquire a curated set of public repository observations, process them incrementally and safely, retain a traceable history of observed states, and expose reliable analytical outputs.",
+    "solution": "A Python application acquires approved GitHub REST API resources for exactly 30 configured repositories, sanitizes and retains allowlisted JSON batches, normalizes and validates records, persists them in a normalized PostgreSQL 18 schema, and exposes six analytical query groups to a local four-page Power BI report.",
+    "primary_engineering_capability": "Automated API-driven incremental data acquisition and processing with reliable relational persistence and historical observations.",
+    "not_the_goal": "This is not an e-commerce warehouse, a general-purpose ETL platform, a source-code crawler, a hosted SaaS product or a pipeline monitoring product."
+  },
+  "portfolio_positioning": {
+    "portfolio_program": "Three distinct data engineering projects with non-overlapping primary responsibilities.",
+    "projects": [
+      {
+        "project": "ShopSphere",
+        "primary_capability": "Foundational batch ETL, CSV ingestion, PostgreSQL raw/staging/warehouse layers, dimensional modelling, analytical SQL and Power BI.",
+        "question_it_answers": "Can I build a warehouse from raw data?",
+        "boundary": "RepoTally must not duplicate a dimensional warehouse, a raw/staging/warehouse architecture or a dbt-based transformation platform."
+      },
+      {
+        "project": "RepoTally",
+        "primary_capability": "API-driven acquisition, incremental extraction, raw JSON retention, normalization, relational persistence and historical source observations.",
+        "question_it_answers": "Can I automate acquisition and processing of changing external data?",
+        "boundary": "RepoTally owns its GitHub data acquisition and analytics. It does not become a warehouse-heavy project or a monitoring platform."
+      },
+      {
+        "project": "ETLWatchtower",
+        "primary_capability": "Pipeline observability, execution/task status, run history, logs/errors, failure diagnosis, data-quality monitoring and operational dashboards.",
+        "question_it_answers": "Can I monitor and diagnose pipeline reliability?",
+        "boundary": "RepoTally may emit basic local execution logs, but centralized monitoring, alerting, operational metrics and pipeline observability belong to ETLWatchtower."
+      }
+    ],
+    "portfolio_rules": [
+      "Each project has one identifiable primary engineering responsibility.",
+      "Do not duplicate a major capability already owned by another portfolio project.",
+      "Supporting technologies must serve RepoTally's API acquisition and analytics purpose.",
+      "Do not add technologies because they are popular or appear impressive on a technology list.",
+      "Prefer functionality, correctness and demonstrable evidence over feature quantity.",
+      "Prefer free and open-source tooling and avoid unnecessary costs.",
+      "Any material expansion requires explicit discussion and user approval."
+    ]
+  },
+  "scope": {
+    "repository_inventory": {
+      "total": 30,
+      "owned": 8,
+      "external": 22,
+      "excluded_owned_repositories": [
+        "ETLWatchtower",
+        "PersonalLLM"
+      ],
+      "selection_type": "Curated, fixed inventory. This is not an automatic repository-discovery target.",
+      "authoritative_list_location": "config/repositories.yaml",
+      "inventory_creation_rule": "Populate this file only from the exact Step 1 list approved by the user. Do not infer repository names from the owner's GitHub account, portfolio memories, external popularity rankings or a fresh search. If the approved list cannot be recovered, stop and ask the user."
+    },
+    "in_scope": [
+      "Public GitHub repository metadata from the approved inventory.",
+      "Approved commit metadata and timestamps.",
+      "Ordinary issue state and lifecycle metadata.",
+      "Pull-request state and lifecycle/merge metadata.",
+      "Repository language byte-count observations.",
+      "Contributor identity references and reported contribution counts.",
+      "Sanitized allowlisted raw JSON batches and source provenance.",
+      "Incremental extraction, checkpoints, idempotent persistence and raw-batch replay.",
+      "Current entity state, observed-state history and daily/weekly snapshots.",
+      "PostgreSQL analytical SQL and a local Power BI report.",
+      "Basic local structured execution logging and automated testing."
+    ],
+    "out_of_scope": [
+      "Repository source-code collection or analysis.",
+      "README body, issue title/body or pull-request title/body collection.",
+      "Automatic discovery or expansion of the 30-repository inventory.",
+      "Separate dimensional warehouse, dbt or data mart architecture.",
+      "Centralized monitoring, alerting, metrics backend or operational dashboard.",
+      "A general-purpose ETL orchestrator or workflow product.",
+      "Web application, public API service, accounts or multi-tenancy.",
+      "Cloud-hosted continuous execution or paid cloud refresh.",
+      "Distributed compute, message queues, container orchestration or microservices."
+    ]
+  },
+  "source_data_and_api_contract": {
+    "source": "GitHub REST API",
+    "access": "Public repository data through read-only API access. A token may be supplied through an environment variable for authenticated read access and rate-limit handling.",
+    "resources": {
+      "repositories": {
+        "purpose": "Acquire approved repository identity and latest metadata, including star, fork, watcher, primary-language and creation information where approved by the allowlist.",
+        "acquisition": "Refresh repository metadata daily."
+      },
+      "commits": {
+        "purpose": "Acquire commit identity, SHA, approved author/committer identity references and timestamps.",
+        "identity": "Repository ID plus commit SHA.",
+        "time_semantics": "Preserve author date and committer date independently when present. Use committer timestamp for the standard commit activity analysis."
+      },
+      "issues": {
+        "purpose": "Acquire ordinary issue identity, state and approved lifecycle timestamps.",
+        "identity": "Repository ID plus issue number.",
+        "content_policy": "Do not store title, body or non-allowlisted text content."
+      },
+      "pull_requests": {
+        "purpose": "Acquire pull-request state, creation/update information and approved merge/closure timestamps.",
+        "identity": "Repository ID plus pull-request number.",
+        "discovery": "Pull requests are discovered through the shared issues endpoint; the pull_request property identifies them.",
+        "enrichment": "Fetch approved pull-request-specific details through GET /pulls/{number}.",
+        "content_policy": "Do not store title, body or non-allowlisted text content."
+      },
+      "languages": {
+        "purpose": "Acquire repository language byte counts.",
+        "interpretation": "A language endpoint result is a point-in-time composition observation, not a history of source-code changes."
+      },
+      "contributors": {
+        "purpose": "Acquire contributor identity references and reported contribution counts.",
+        "interpretation": "The reported count is cumulative at collection time. It must not be represented as contributions made during the captured week."
+      }
+    },
+    "pagination": "Follow all GitHub REST API pages using Link headers. Do not mark a batch complete until every required page is acquired and validated.",
+    "issue_pull_request_classification": [
+      "GET /issues?state=all&since=S&sort=created&direction=asc is the approved discovery feed.",
+      "Presence of pull_request identifies a pull request; absence identifies an ordinary issue.",
+      "Fetch pull-request details from GET /pulls/{number}.",
+      "Issues and pull requests use one shared activity batch, shared transaction and jointly advanced checkpoints.",
+      "All issue-only analytics must explicitly exclude pull requests."
+    ],
+    "payload_allowlist": {
+      "policy": "An explicit field allowlist is mandatory. Never serialize or persist a complete API response merely because it is available.",
+      "sanitization": "Sanitize every page before writing the raw batch. Reject or omit fields outside the approved allowlist according to the frozen resource-specific rules.",
+      "secrets": "Never persist authentication headers, tokens, cookies or secret configuration in raw data or logs.",
+      "prohibited_content": [
+        "Repository source code",
+        "README bodies",
+        "Issue titles and bodies",
+        "Pull-request titles and bodies",
+        "Fields that are not in the approved allowlist"
+      ]
+    }
+  },
+  "data_flow": {
+    "ordered_stages": [
+      {
+        "stage": 1,
+        "name": "GitHub REST API acquisition",
+        "responsibility": "Fetch approved resources for configured repositories, paginate fully and respect retry/rate-limit policies."
+      },
+      {
+        "stage": 2,
+        "name": "Sanitized raw JSON retention",
+        "responsibility": "Write allowlisted complete batches to local files and produce UUID-based provenance manifests."
+      },
+      {
+        "stage": 3,
+        "name": "Python normalization and validation",
+        "responsibility": "Validate structure, identifiers, types, timestamps and relationships; classify issues and pull requests; generate canonical state hashes."
+      },
+      {
+        "stage": 4,
+        "name": "PostgreSQL transactional persistence",
+        "responsibility": "Upsert current entities, add deduplicated observed history, verify integrity, store raw manifests and advance checkpoints atomically."
+      },
+      {
+        "stage": 5,
+        "name": "Daily and weekly snapshots",
+        "responsibility": "Publish complete repository, language and contributor observations at their approved UTC grains."
+      },
+      {
+        "stage": 6,
+        "name": "Analytical SQL",
+        "responsibility": "Expose the six approved analytics groups through views or reusable queries over the relational schema."
+      },
+      {
+        "stage": 7,
+        "name": "Power BI reporting",
+        "responsibility": "Import analytical outputs into the local four-page report and show the observation/refresh period accurately."
+      }
+    ],
+    "component_ownership": {
+      "Python": "API acquisition, source validation, normalization, incremental processing, batch coordination, snapshot preparation and workflow execution.",
+      "PostgreSQL": "Relational persistence, constraints, transactions, history, snapshots and analytical aggregation.",
+      "Windows Task Scheduler": "Starts the Python CLI on the approved daily schedule; it does not own API pagination, transaction or retry logic.",
+      "Power BI Desktop": "Local reporting layer using PostgreSQL Import mode and manual refresh."
+    }
+  },
+  "database_context": {
+    "engine": "PostgreSQL 18",
+    "schema": "github_analytics",
+    "design": "Normalized relational model with exactly 12 approved tables; no separate dimensional warehouse.",
+    "approved_tables": [
+      "repositories",
+      "github_users",
+      "commits",
+      "issues",
+      "issue_history",
+      "pull_requests",
+      "pull_request_history",
+      "repository_snapshots",
+      "repository_language_snapshots",
+      "repository_contributor_snapshots",
+      "ingestion_state",
+      "raw_payload_manifest"
+    ],
+    "modelling_rules": [
+      "Repository-scoped entity identities and foreign-key relationships must be enforced.",
+      "Use named constraints, appropriate NOT NULL, UNIQUE and CHECK constraints, and query-driven indexes.",
+      "Repository deactivation must preserve historical data; avoid destructive cascade rules.",
+      "Do not add a pipeline_runs table.",
+      "Do not persist duplicate full API payloads in JSONB; keep sanitized raw JSON in files and provenance in raw_payload_manifest.",
+      "Do not introduce an ORM or a database migration framework unless the user approves a justified change."
+    ]
+  },
+  "incremental_processing_and_recovery": {
+    "watermark": "The end of the last successfully committed extraction window.",
+    "checkpoint_grain": "Per repository/resource, except the issue/PR shared activity checkpoint pair which advances together.",
+    "initial_backfill": {
+      "commits_days": 30,
+      "issues_and_pull_requests_update_days": 90
+    },
+    "overlap_minutes": 5,
+    "time_standard": "UTC; capture the extraction window boundary once at run start.",
+    "transaction_scope": "Per repository/resource; not a single transaction across all 30 repositories.",
+    "atomic_commit_contents": [
+      "Raw batch manifest reference",
+      "Entity upserts",
+      "History inserts",
+      "Integrity verification",
+      "Checkpoint update"
+    ],
+    "history_deduplication": "Canonical SHA-256 hash of normalized allowlisted fields. Exclude batch ID, extraction timestamp, path and processing timestamp from the state hash.",
+    "older_observation_policy": "Use source-timestamp guards to prevent older replayed data from regressing current entity state.",
+    "raw_replay": "Complete sanitized batches are replayable. Incomplete batches cannot be treated as complete without validated recovery. Never combine incomplete page sets blindly.",
+    "snapshot_publication": "Atomic. An incomplete/failed refresh preserves the last valid snapshot.",
+    "concurrency": "Optimistic checkpoint validation and SELECT FOR UPDATE. Stale work aborts and recalculates.",
+    "delivery_semantics": {
+      "api": "At-least-once acquisition.",
+      "database": "Effectively-once logical persistence through idempotent upserts, uniqueness, hashes and atomic transactions."
+    },
+    "retry": {
+      "max_attempts": 5,
+      "initial_delay_seconds": 2,
+      "multiplier": 2,
+      "max_delay_seconds": 60,
+      "jitter": true,
+      "default_timeout_seconds": 30,
+      "rate_limit": "Respect Retry-After, X-RateLimit-Reset and GitHub rate-limit headers; for secondary limits wait at least one minute and defer long waits rather than holding a worker indefinitely."
+    }
+  },
+  "time_and_snapshot_semantics": {
+    "canonical_timezone": "UTC",
+    "repository_metrics": {
+      "frequency": "Daily",
+      "grain": "One repository per UTC calendar date.",
+      "replacement": "One valid snapshot at a given repository/date grain; later complete successful observation may replace an earlier observation atomically."
+    },
+    "languages": {
+      "frequency": "Weekly",
+      "week_start": "Monday UTC",
+      "grain": "One repository/language/week observation.",
+      "measure": "Reported language bytes.",
+      "percentage": "Language byte count divided by total reported bytes for the same repository observation."
+    },
+    "contributors": {
+      "frequency": "Weekly",
+      "week_start": "Monday UTC",
+      "grain": "One repository/contributor/week observation.",
+      "measure": "Cumulative contribution count reported at capture time.",
+      "interpretation": "Changes between snapshots are differences between cumulative observations, not necessarily exact contributions made during the intervening week."
+    },
+    "missed_periods": "Do not fabricate or backdate observations for periods when the computer was unavailable or acquisition did not succeed."
+  },
+  "normalization_and_data_quality": {
+    "normalization_owner": "Python processing layer.",
+    "persistence_and_analytics_owner": "PostgreSQL.",
+    "rules": [
+      "Validate the expected JSON object/array structure before transformation.",
+      "Preserve approved identifiers without truncation.",
+      "Validate numeric metrics and reject invalid negative counts or byte sizes.",
+      "Keep booleans, nulls and strings distinct.",
+      "Normalize accepted timestamps into timezone-aware UTC values.",
+      "Preserve genuinely missing optional values as NULL; never invent values or convert missing data to zero.",
+      "Validate enum/status domains and reject unexpected values for investigation.",
+      "Do not create synthetic GitHub users when author/contributor information is absent.",
+      "Distinguish a valid empty response from a timeout, malformed response or incomplete pagination.",
+      "Do not silently discard malformed records or advance a checkpoint for an incomplete batch."
+    ],
+    "quality_dimensions": [
+      "Completeness",
+      "Validity",
+      "Uniqueness",
+      "Consistency",
+      "Temporal validity",
+      "Referential integrity",
+      "Metric validity",
+      "Correct issue/PR classification",
+      "Source provenance"
+    ],
+    "implementation_mechanisms": [
+      "Python validation functions",
+      "PostgreSQL constraints",
+      "SQL integrity assertions",
+      "pytest fixtures and integration tests"
+    ],
+    "excluded_quality_platforms": [
+      "Great Expectations",
+      "Soda",
+      "Standalone data-quality service"
+    ]
+  },
+  "analytical_contract": {
+    "sql_style": "PostgreSQL-native SQL, reusable queries and regular views. Use CTEs, window functions and aggregate functions where useful.",
+    "no_dbt": true,
+    "no_separate_warehouse": true,
+    "query_groups": [
+      {
+        "name": "Repository comparison",
+        "business_questions": [
+          "How do configured repositories compare by latest observed stars, forks and watchers?",
+          "How are the repositories distributed by primary language?"
+        ]
+      },
+      {
+        "name": "Repository growth",
+        "business_questions": [
+          "How have observed stars and forks changed during the collection period?",
+          "Which repositories have the highest observed absolute or percentage growth?"
+        ]
+      },
+      {
+        "name": "Commit activity",
+        "business_questions": [
+          "How many unique collected commits were observed by repository and time period?",
+          "How does observed commit activity vary over time?"
+        ]
+      },
+      {
+        "name": "Issue lifecycle",
+        "business_questions": [
+          "How many ordinary issues are currently open or closed?",
+          "What are the closure-duration and open-issue-age distributions?"
+        ]
+      },
+      {
+        "name": "Pull-request lifecycle",
+        "business_questions": [
+          "How many PRs are open, merged or closed-unmerged?",
+          "What is the merge rate among closed PRs?",
+          "What are the valid PR merge-duration distributions?"
+        ]
+      },
+      {
+        "name": "Languages and contributors",
+        "business_questions": [
+          "What is the language byte composition of each repository observation?",
+          "How do cumulative contributor observations compare across weeks?"
+        ]
+      }
+    ],
+    "mandatory_interpretation_rules": [
+      "Percentage growth is NULL when the previous observation is zero or unavailable.",
+      "Commit counts are not equivalent to unique developers or code volume.",
+      "Issue-only counts must exclude pull requests.",
+      "Issue closure duration uses closed_at minus created_at for valid closed issues.",
+      "Open issue age uses observation time minus created_at for currently open issues.",
+      "PR merge duration uses merged_at minus created_at only for successfully merged PRs.",
+      "PR merge rate is merged PRs divided by all closed PRs (merged plus closed-unmerged); open PRs are excluded from the denominator.",
+      "Language share is based on reported byte counts.",
+      "Contributor counts are cumulative observations; do not label them as exact weekly activity.",
+      "All trends must disclose the available collection period and must not imply complete lifetime history."
+    ]
+  },
+  "power_bi_report": {
+    "delivery": "One local four-page Power BI Desktop report.",
+    "connector": "PostgreSQL connector.",
+    "mode": "Import",
+    "refresh": "Manual local refresh after new PostgreSQL data is collected.",
+    "cloud_publication": "Not required and not part of v1.0.0.",
+    "freshness": "Display latest successful source observation and/or report refresh time clearly; do not imply ingestion is live because the report has been opened.",
+    "pages": [
+      {
+        "name": "Portfolio Overview",
+        "contents": [
+          "Configured repository count",
+          "Total observed stars and forks",
+          "Repository distribution by primary language",
+          "Repository comparison",
+          "Latest successful observation timestamp"
+        ]
+      },
+      {
+        "name": "Growth and Activity",
+        "contents": [
+          "Daily star and fork trends",
+          "Absolute and percentage growth",
+          "Commit activity by day/week",
+          "Repository and date filters"
+        ]
+      },
+      {
+        "name": "Issues and Pull Requests",
+        "contents": [
+          "Ordinary issue counts by state",
+          "PR counts by open, merged and closed-unmerged state",
+          "PR merge rate with denominator disclosed",
+          "Median issue closure and PR merge duration",
+          "Repository comparisons"
+        ]
+      },
+      {
+        "name": "Languages and Contributors",
+        "contents": [
+          "Language byte distribution",
+          "Language composition by repository",
+          "Top observed contributors",
+          "Cumulative contributor observations over time"
+        ]
+      }
+    ]
+  },
+  "runtime_and_resources": {
+    "host": "Windows 11",
+    "python": "Python 3.14.x in a project-local venv.",
+    "dependencies": {
+      "production": [
+        "requests",
+        "psycopg[binary]"
+      ],
+      "development": [
+        "pytest",
+        "ruff"
+      ],
+      "additional_dependency_policy": "Use Python standard-library functionality for JSON, timestamps, hashing, UUIDs, environment variables, filesystem operations and logging wherever practical. Add a dependency only when required by an approved capability and justify it."
+    },
+    "database": "Reuse local native PostgreSQL 18; do not run a second database server or introduce Docker.",
+    "workspace": "Use the user's existing project workspace, typically on E:, after verifying the actual opened repository path.",
+    "resource_profile": "16 GB RAM, Intel i5-8365U four-core/eight-thread laptop and 512 GB NVMe were the planning baseline. Use sequential low-resource processing and avoid unnecessary long-running services.",
+    "excluded_runtime_infrastructure": [
+      "Docker Desktop",
+      "WSL2",
+      "Airflow",
+      "Prefect",
+      "APScheduler",
+      "Spark",
+      "Kafka",
+      "Redis",
+      "Kubernetes"
+    ]
+  },
+  "scheduling_context": {
+    "scheduler": "Windows Task Scheduler",
+    "application": "Python CLI",
+    "task_count": 1,
+    "daily_time": "06:00 Asia/Kolkata",
+    "daily_resources": [
+      "Repository metadata",
+      "Commits",
+      "Shared issue/PR activity batch",
+      "Repository daily snapshots"
+    ],
+    "weekly_resources": [
+      "Language snapshots",
+      "Contributor snapshots"
+    ],
+    "weekly_due_logic": "Python determines first eligible complete observation per repository and resource for each Monday-based UTC week.",
+    "execution": "Sequential; no worker pool or parallel repository runs.",
+    "task_settings": {
+      "multiple_instances": "IgnoreNew",
+      "start_when_available": true,
+      "wake_computer": false,
+      "run_only_when_user_logged_on": true,
+      "scheduler_retry": false
+    },
+    "retry_and_recovery": "Owned by the Python application and follows the frozen Step 4 retry, rate-limit, raw replay, checkpoint and transaction policies.",
+    "availability_caveat": "The laptop and normal user session must be available. Task Scheduler catch-up is conditional on the task becoming eligible; it is not a continuously running cloud service. Do not fabricate weekly snapshots for periods missed entirely."
+  },
+  "testing_context": {
+    "framework": "pytest",
+    "layers": [
+      "Unit tests",
+      "PostgreSQL integration tests",
+      "Analytical SQL tests",
+      "Fixture-based end-to-end tests",
+      "Scheduling tests"
+    ],
+    "fixture_policy": "Use small controlled synthetic and sanitized fixtures with expected results. Tests must not depend on live GitHub availability by default.",
+    "test_requirements": [
+      "Retain the 18 frozen Step 4 reliability test scenarios.",
+      "Test allowlist enforcement and payload sanitization.",
+      "Test duplicate processing and history deduplication.",
+      "Test issue/PR classification and shared batch failure behaviour.",
+      "Test transaction rollback, checkpoint protection and raw replay.",
+      "Test daily/weekly snapshot grain and atomic replacement.",
+      "Test all six SQL analytics groups with known fixture outputs.",
+      "Test Windows scheduling coordination, due-work logic and exit statuses."
+    ],
+    "live_api_rule": "Do not make live GitHub API requests during tests unless the user explicitly authorizes a separate live smoke test."
+  },
+  "documentation_and_release_context": {
+    "version": "1.0.0",
+    "required_documents": [
+      "README.md",
+      "docs/architecture.md",
+      "docs/database-design.md",
+      "docs/data-dictionary.md",
+      "docs/api-specification.md",
+      "docs/processing-and-recovery.md",
+      "docs/analytics-guide.md",
+      "docs/testing-guide.md",
+      "docs/operations-guide.md",
+      "docs/release-notes.md"
+    ],
+    "supporting_assets": [
+      "ER diagram for the 12-table model",
+      "Component/data-flow diagram",
+      "Power BI screenshots",
+      "Small synthetic test fixtures",
+      "Example configuration with placeholders only"
+    ],
+    "release_evidence": [
+      "Verified setup guide",
+      "Schema and integrity checks",
+      "Passing test suite and documented results",
+      "Reproducible fixture-based demonstration",
+      "SQL outputs with expected fixture values",
+      "Verified Power BI report and screenshots",
+      "Documented known limitations and source attribution"
+    ],
+    "data_and_license_notice": "The MIT license applies to RepoTally application code. It does not grant additional rights to external repositories or their contents. Attribute the GitHub API as the source of public metadata and do not imply GitHub endorsement."
+  },
+  "known_limitations": [
+    "The initial commit backfill is only 30 days.",
+    "The initial issue and pull-request update backfill is only 90 days.",
+    "Historical repository/language/contributor snapshots begin when RepoTally starts collecting them.",
+    "History records observed states; intermediate changes between polls may be missed.",
+    "API extraction is not a point-in-time-consistent snapshot across all endpoints.",
+    "The local scheduled pipeline depends on laptop and user-session availability.",
+    "Rate limits or GitHub outages can defer acquisition.",
+    "Contributor counts are cumulative reports, not exact weekly events.",
+    "Power BI refresh is manual and local.",
+    "Repository metrics can differ from the current live GitHub state."
+  ],
+  "coding_agent_context_instructions": [
+    "Read project_state.json, project_context.json, implementation.json and universal_rules.json before touching project files.",
+    "Treat project_state.json as the authoritative frozen decision register.",
+    "Use this file to understand why the architecture and boundaries exist; do not expand scope to improve perceived completeness.",
+    "Do not recreate decisions that are already frozen or ask the user to approve them again.",
+    "If the exact repository inventory, local runtime or database access is unavailable, report the blocker rather than inventing a replacement.",
+    "Do not claim that live API data, Power BI artifacts, scheduled tasks or release items exist until they are actually built and verified."
+  ]
+}

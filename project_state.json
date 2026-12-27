@@ -1,0 +1,937 @@
+{
+  "schema_version": "1.0.0",
+  "document_type": "authoritative_project_state",
+  "project": {
+    "name": "RepoTally",
+    "formal_title": "GitHub Analytics Platform",
+    "repository_url": "https://github.com/Ashu-3180/RepoTally",
+    "repository_owner": "Ashu-3180",
+    "default_branch": "main",
+    "copyright_holder": "Asif Ahamad",
+    "software_license": "MIT",
+    "description": "A local-first, API-driven data engineering platform that acquires approved public GitHub repository metadata and activity incrementally, stores sanitized observations in PostgreSQL, and exposes analytical SQL outputs and a Power BI report."
+  },
+  "overall_status": {
+    "planning": "complete_and_approved",
+    "architecture": "frozen",
+    "repository_structure": "frozen",
+    "implementation": "not_started",
+    "release": "not_released",
+    "current_phase": "implementation_not_yet_authorized",
+    "important_instruction": "Do not infer that approval of the design authorizes implementation of all milestones. Implement only the specific milestone the user explicitly authorizes."
+  },
+  "authority_and_precedence": {
+    "highest_priority": "The user's latest explicit instructions and approvals in the active conversation.",
+    "frozen_decisions": "The approved decisions recorded in this file are authoritative. Do not reopen or silently change them.",
+    "context_file": "project_context.json explains the purpose, scope, architecture and data semantics; it must remain consistent with this state file.",
+    "implementation_file": "implementation.json provides an execution sequence. It cannot override frozen architecture or independently authorize a milestone.",
+    "universal_rules_file": "universal_rules.json defines mandatory coding-agent restrictions and workflow controls.",
+    "conflict_rule": "If a contradiction, missing requirement or technical incompatibility is found, stop the affected work, explain it, identify the impacted decision IDs, and ask the user before changing any frozen decision. Never silently choose a replacement."
+  },
+  "repository_inspection": {
+    "inspection_date": "2026-11-22",
+    "observed_default_branch": "main",
+    "observed_head_commit": "93c7d524831a5ca457b915de864543cf552f0040",
+    "observed_head_commit_message": "docs: add initial project README",
+    "observed_recursive_tree": [
+      "README.md"
+    ],
+    "observed_implementation_files": 0,
+    "observed_status": "clean_project_skeleton_at_time_of_inspection",
+    "notes": [
+      "The repository was inspected read-only. No files, branches, settings or remote contents were modified.",
+      "The current README is a temporary brief and is outdated: it describes 20 repositories and states that detailed design is pending.",
+      "The approved project scope is 30 repositories and all eight planning steps are complete.",
+      "The inspection is a point-in-time observation. Before every implementation milestone, inspect the current local working tree and Git status rather than assuming the repository is unchanged."
+    ]
+  },
+  "planning_steps": [
+    {
+      "step": 1,
+      "name": "Repository selection and data-use policy",
+      "status": "approved_frozen",
+      "decisions": {
+        "repository_count": 30,
+        "owned_repositories": 8,
+        "external_repositories": 22,
+        "excluded_owned_repositories": [
+          "ETLWatchtower",
+          "PersonalLLM"
+        ],
+        "data_source": "Public GitHub REST API data.",
+        "data_use": "Analyze approved public repository metadata and activity only. Do not download, retain, reproduce or analyze repository source-code contents or README bodies.",
+        "selection_policy": "Use the exact curated repository list approved in Step 1. Do not discover, substitute, add or remove repositories automatically.",
+        "raw_data_policy": "Retain only explicitly allowlisted, sanitized JSON fields."
+      },
+      "implementation_dependency": "The exact names and owner/repository identifiers for all 30 approved repositories must be transcribed verbatim from the original approved Step 1 selection record into config/repositories.yaml. They are not present in the inspected GitHub repository or the consolidated handoff context. Do not guess or reconstruct the list from account repositories or popularity rankings. If the approved list cannot be recovered, stop before creating the inventory and ask the user to provide or confirm it."
+    },
+    {
+      "step": 2,
+      "name": "API resources, extraction scope and payload allowlist",
+      "status": "approved_frozen_with_approved_step_4_pr_amendment",
+      "resources": [
+        "Repository metadata",
+        "Commits",
+        "Issues",
+        "Pull requests",
+        "Languages",
+        "Contributors"
+      ],
+      "api_engineering_requirements": [
+        "GitHub REST API pagination must be followed to completion using response Link headers.",
+        "Use incremental extraction and per-repository/resource checkpoints.",
+        "Implement bounded retry and backoff, rate-limit handling and configurable request timeouts.",
+        "Retain sanitized allowlisted raw JSON batches and provenance manifests.",
+        "Use idempotent database persistence.",
+        "Use a read-only token from an environment variable; never hardcode it or log it."
+      ],
+      "approved_resource_scope": {
+        "repository_metadata": "Approved repository identity and metadata, including stars, forks, watchers, primary language, creation information and the other fields explicitly present in the frozen Step 2 allowlist.",
+        "commits": "Approved commit identity, SHA, author/committer identity references and timestamps. Preserve author date and committer date separately when present.",
+        "issues": "Approved issue identity, state and lifecycle timestamps; do not retain issue title/body or other non-allowlisted content.",
+        "pull_requests": "Approved pull-request identity, state and lifecycle timestamps, including merge information; do not retain title/body or other non-allowlisted content.",
+        "languages": "Language-to-byte-count observations from the GitHub languages endpoint.",
+        "contributors": "Approved contributor identity references and reported contribution counts."
+      },
+      "approved_issue_and_pr_discovery_strategy": [
+        "Use GET /issues?state=all&since=S&sort=created&direction=asc as the shared issue and pull-request discovery feed.",
+        "Classify a response as a pull request when the pull_request marker is present; otherwise classify it as an ordinary issue.",
+        "Fetch pull-request-specific approved fields from GET /pulls/{number}.",
+        "Process issues and pull requests in one shared activity batch and shared transaction.",
+        "Advance issue and pull-request checkpoints together only after the shared activity batch commits successfully."
+      ],
+      "content_exclusions": [
+        "Repository source code",
+        "README bodies",
+        "Issue titles and bodies",
+        "Pull-request titles and bodies",
+        "Unapproved API response fields"
+      ]
+    },
+    {
+      "step": 3,
+      "name": "PostgreSQL schema and data model",
+      "status": "approved_frozen",
+      "database": "PostgreSQL 18",
+      "schema_name": "github_analytics",
+      "model_style": "Normalized relational model; no separate dimensional warehouse.",
+      "table_count": 12,
+      "tables": [
+        "repositories",
+        "github_users",
+        "commits",
+        "issues",
+        "issue_history",
+        "pull_requests",
+        "pull_request_history",
+        "repository_snapshots",
+        "repository_language_snapshots",
+        "repository_contributor_snapshots",
+        "ingestion_state",
+        "raw_payload_manifest"
+      ],
+      "table_responsibilities": {
+        "repositories": "The approved repository inventory and latest repository metadata.",
+        "github_users": "Minimal GitHub user identity records needed for approved relationships; do not retain unnecessary profile information.",
+        "commits": "Immutable commit identity and approved commit metadata.",
+        "issues": "Current observed state of ordinary issues.",
+        "issue_history": "Deduplicated observed versions of ordinary issue state.",
+        "pull_requests": "Current observed state of pull requests, including approved merge information.",
+        "pull_request_history": "Deduplicated observed versions of pull-request state.",
+        "repository_snapshots": "Daily repository metric observations.",
+        "repository_language_snapshots": "Weekly repository/language byte-count observations.",
+        "repository_contributor_snapshots": "Weekly repository/contributor cumulative contribution observations.",
+        "ingestion_state": "Per-repository/resource checkpoint and incremental processing state.",
+        "raw_payload_manifest": "Provenance and replay metadata for sanitized raw JSON batches."
+      },
+      "constraints_and_model_rules": [
+        "Use repository-scoped identity and uniqueness where specified by the frozen schema design.",
+        "Use foreign keys, named constraints, UNIQUE, CHECK and NOT NULL constraints where appropriate.",
+        "Use query-driven indexes.",
+        "Avoid destructive cascade behaviour; repository deactivation must preserve historical data.",
+        "Do not add a pipeline_runs table.",
+        "Do not store duplicate full API payloads in JSONB columns; sanitized raw JSON remains in files with manifest references.",
+        "Do not introduce dbt, an ORM or a separate dimensional warehouse."
+      ]
+    },
+    {
+      "step": 4,
+      "name": "Incremental processing, transactions and recovery",
+      "status": "approved_frozen",
+      "checkpoint_and_window_rules": {
+        "watermark_meaning": "The end of the last successfully committed extraction window.",
+        "checkpoint_grain": "Per repository and resource.",
+        "initial_commit_backfill_days": 30,
+        "initial_issue_and_pr_update_backfill_days": 90,
+        "overlap_minutes": 5,
+        "window_boundary": "Capture once at run start and use UTC.",
+        "commits": "Use bounded since and until values.",
+        "issues_and_prs": "Use the approved shared issue endpoint discovery strategy and shared activity checkpoint."
+      },
+      "raw_replay_rules": [
+        "Store sanitized complete raw batches with local UUID batch manifests.",
+        "A complete raw batch may be replayed without reacquiring the API data.",
+        "An incomplete raw batch is not eligible for replay as a complete batch.",
+        "Do not blindly combine incomplete pages from separate runs; acquire a fresh complete batch unless the pages are recovered and validated under the approved rules."
+      ],
+      "transaction_rules": [
+        "Transaction scope is per repository/resource, not one transaction for all 30 repositories.",
+        "Within a transaction, raw manifests, entity upserts, history inserts, integrity verification and checkpoint update commit atomically.",
+        "Issues and pull requests share an activity transaction and advance both checkpoints together.",
+        "A pull-request enrichment failure prevents the shared issue/PR activity batch from committing.",
+        "Snapshot refreshes publish atomically and preserve the last valid snapshot on failure.",
+        "Use source-timestamp-guarded upserts so older observations cannot regress current state.",
+        "Use canonical SHA-256 hashes of normalized approved fields for history deduplication; exclude batch ID, extraction timestamp, path and processing timestamp from the state hash."
+      ],
+      "concurrency_and_reliability": {
+        "concurrency_control": "Optimistic checkpoint validation with SELECT ... FOR UPDATE; stale concurrent batches abort and recalculate.",
+        "api_delivery_guarantee": "At-least-once API acquisition.",
+        "database_persistence_guarantee": "Effectively-once logical persistence through idempotency and transactions.",
+        "failed_batches": "Do not advance watermarks.",
+        "api_snapshot_consistency": "Point-in-time consistency is not guaranteed; the pipeline records successfully observed states."
+      },
+      "retry_policy": {
+        "max_attempts": 5,
+        "initial_delay_seconds": 2,
+        "multiplier": 2,
+        "max_delay_seconds": 60,
+        "jitter": true,
+        "default_request_timeout_seconds": 30,
+        "rate_limit_policy": "Respect GitHub rate-limit headers, Retry-After and X-RateLimit-Reset. For secondary rate limits, wait at least one minute; defer remaining work instead of holding a worker for a very long period."
+      },
+      "snapshots": {
+        "repository_metrics": "Daily, one repository per UTC calendar date.",
+        "languages": "Weekly, Monday-based UTC week.",
+        "contributors": "Weekly, Monday-based UTC week."
+      },
+      "logging": {
+        "destinations": [
+          "Standard output",
+          "Rotating local log file"
+        ],
+        "fields": [
+          "timestamp",
+          "batch_id",
+          "repository",
+          "resource",
+          "event_type",
+          "status",
+          "attempt",
+          "extracted_count",
+          "persisted_count",
+          "error_category",
+          "http_status"
+        ],
+        "excluded_capabilities": [
+          "Centralized monitoring",
+          "Failure alerting service",
+          "Observability dashboard",
+          "Metrics backend"
+        ]
+      },
+      "frozen_reliability_test_ids": [
+        "REL-01",
+        "REL-02",
+        "REL-03",
+        "REL-04",
+        "REL-05",
+        "REL-06",
+        "REL-07",
+        "REL-08",
+        "REL-09",
+        "REL-10",
+        "REL-11",
+        "REL-12",
+        "REL-13",
+        "REL-14",
+        "REL-15",
+        "REL-16",
+        "REL-17",
+        "REL-18"
+      ],
+      "frozen_reliability_tests": [
+        {
+          "id": "REL-01",
+          "scenario": "The same commit page is processed more than once.",
+          "expected": "No duplicate logical commit record is created."
+        },
+        {
+          "id": "REL-02",
+          "scenario": "The same normalized issue payload is processed repeatedly.",
+          "expected": "No duplicate issue history version is created."
+        },
+        {
+          "id": "REL-03",
+          "scenario": "An issue changes state between observations.",
+          "expected": "A new observed history version is recorded."
+        },
+        {
+          "id": "REL-04",
+          "scenario": "A pull request is merged.",
+          "expected": "The merge state and approved merge timestamp are recorded correctly."
+        },
+        {
+          "id": "REL-05",
+          "scenario": "An API page fails during acquisition.",
+          "expected": "The incomplete batch is not committed and the checkpoint does not advance."
+        },
+        {
+          "id": "REL-06",
+          "scenario": "PostgreSQL becomes unavailable after a complete raw batch has been retained.",
+          "expected": "The batch remains eligible for safe replay without reacquiring the API data."
+        },
+        {
+          "id": "REL-07",
+          "scenario": "A record fails normalization or validation.",
+          "expected": "The invalid record/batch is rejected safely with a reason; no unsafe checkpoint advancement occurs."
+        },
+        {
+          "id": "REL-08",
+          "scenario": "A database operation fails within a transaction.",
+          "expected": "The transaction rolls back without partial entity, history or checkpoint persistence."
+        },
+        {
+          "id": "REL-09",
+          "scenario": "The process crashes after a database commit but before it reports completion.",
+          "expected": "A rerun detects the committed checkpoint and does not create duplicates."
+        },
+        {
+          "id": "REL-10",
+          "scenario": "Two runs attempt to use the same stale checkpoint.",
+          "expected": "Optimistic checkpoint validation rejects stale work and requires recalculation."
+        },
+        {
+          "id": "REL-11",
+          "scenario": "An older issue observation is replayed after a newer state has been committed.",
+          "expected": "The current issue state is not regressed; historical deduplication remains correct."
+        },
+        {
+          "id": "REL-12",
+          "scenario": "A complete extraction window returns no records.",
+          "expected": "The successful empty window may advance its checkpoint according to the frozen rule."
+        },
+        {
+          "id": "REL-13",
+          "scenario": "GitHub returns primary or secondary rate-limit signals.",
+          "expected": "The application respects the relevant headers/wait policy and defers work safely when necessary."
+        },
+        {
+          "id": "REL-14",
+          "scenario": "Contributor pagination is incomplete.",
+          "expected": "The incomplete contributor snapshot is not published."
+        },
+        {
+          "id": "REL-15",
+          "scenario": "The same repository daily snapshot period is refreshed more than once.",
+          "expected": "Only one valid snapshot exists at the approved repository/date grain."
+        },
+        {
+          "id": "REL-16",
+          "scenario": "A raw payload manifest references a different repository from the persisted entity batch.",
+          "expected": "The provenance relationship is rejected by integrity checks/foreign keys."
+        },
+        {
+          "id": "REL-17",
+          "scenario": "Pull-request detail enrichment fails during the shared issue/PR activity batch.",
+          "expected": "Neither the issue nor pull-request checkpoint advances and the shared activity batch remains uncommitted."
+        },
+        {
+          "id": "REL-18",
+          "scenario": "A weekly language or contributor snapshot refresh fails.",
+          "expected": "The last valid snapshot remains available; no incomplete replacement is published."
+        }
+      ]
+    },
+    {
+      "step": 5,
+      "name": "Runtime, dependencies and resource architecture",
+      "status": "approved_frozen",
+      "decisions": {
+        "host_os": "Windows 11",
+        "python_runtime": "Python 3.14.x",
+        "environment_isolation": "A project-local Python virtual environment using venv.",
+        "package_installer": "pip",
+        "postgresql_runtime": "Reuse the existing native PostgreSQL 18 installation.",
+        "postgresql_driver": "Psycopg 3, using the psycopg binary distribution where appropriate.",
+        "http_client": "Requests.",
+        "testing_tool": "pytest.",
+        "code_quality_tool": "Ruff.",
+        "reporting_runtime": "Native Windows Power BI Desktop.",
+        "workspace_storage": "Use the project workspace on the E: drive where available; keep runtime raw data and logs outside Git.",
+        "resource_policy": "Low-resource local-first execution; do not introduce unnecessary services or distributed infrastructure."
+      },
+      "standard_library_preference": [
+        "JSON parsing",
+        "Datetime and timezone handling",
+        "Hashing",
+        "UUID generation",
+        "Environment-variable access",
+        "Filesystem operations",
+        "Structured logging"
+      ],
+      "excluded_tools": [
+        "Pandas or NumPy without a newly approved concrete need",
+        "SQLAlchemy",
+        "GitHub SDK as a replacement for the approved direct REST client",
+        "Conda",
+        "Poetry",
+        "Spark",
+        "Kafka",
+        "Redis",
+        "Kubernetes",
+        "Docker Desktop",
+        "WSL2",
+        "Airflow",
+        "Prefect"
+      ]
+    },
+    {
+      "step": 6,
+      "name": "Transformation, analytical SQL and testing design",
+      "status": "approved_frozen",
+      "transformation_rules": [
+        "Python performs source-level normalization and validation; PostgreSQL performs relational persistence and analytical aggregation.",
+        "Only Step 2 allowlisted fields may be transformed and persisted.",
+        "Validate JSON structures, identifiers, types, enumerated values, numeric metrics and timestamp semantics.",
+        "Normalize timestamps to timezone-aware UTC values.",
+        "Preserve missing values as NULL where the source genuinely has no value; do not silently convert missing data to zero.",
+        "Preserve commit author date and committer date separately; use committer timestamp as the standard commit-activity timestamp.",
+        "Keep ordinary issues and pull requests distinct in storage and analytics.",
+        "Reject or quarantine malformed records with a clear reason; do not silently discard them or advance a checkpoint for an incomplete batch.",
+        "Do not infer that a valid empty API response is the same as a request failure or incomplete pagination."
+      ],
+      "history_semantics": [
+        "Current-state tables hold the latest valid observed entity state.",
+        "History tables represent deduplicated observed-state changes, not a complete GitHub event log.",
+        "An identical normalized state must not create another history version.",
+        "An older replay must not overwrite newer current state.",
+        "Changes that occur and reverse between successful observations may not be represented."
+      ],
+      "snapshot_semantics": {
+        "repository_metrics": "One observation per repository per UTC calendar date.",
+        "languages": "One observation per repository/language/Monday-based UTC week, using reported bytes.",
+        "contributors": "One observation per repository/contributor/Monday-based UTC week, using the cumulative contribution count reported at collection time.",
+        "replacement_rule": "A later complete successful observation may replace an earlier observation at the same snapshot grain; publication must be atomic.",
+        "failed_refresh_rule": "An incomplete or failed refresh must preserve the last valid snapshot."
+      },
+      "data_quality_dimensions": [
+        "Completeness",
+        "Validity",
+        "Uniqueness",
+        "Consistency",
+        "Temporal validity",
+        "Referential integrity",
+        "Metric validity",
+        "Issue/PR classification",
+        "Source provenance"
+      ],
+      "analytical_query_groups": [
+        {
+          "name": "Repository comparison",
+          "purpose": "Compare latest observed stars, forks, watchers and repository properties."
+        },
+        {
+          "name": "Repository growth",
+          "purpose": "Compare daily star and fork observations using absolute change and percentage change; use LAG or equivalent SQL logic."
+        },
+        {
+          "name": "Commit activity",
+          "purpose": "Aggregate collected commits by repository and day/week using the approved committer timestamp."
+        },
+        {
+          "name": "Issue lifecycle",
+          "purpose": "Analyze ordinary issue state, counts, closure duration and age of open issues."
+        },
+        {
+          "name": "Pull-request lifecycle",
+          "purpose": "Analyze open, merged and closed-unmerged pull requests and merge duration."
+        },
+        {
+          "name": "Languages and contributors",
+          "purpose": "Analyze language byte composition and compare cumulative contributor observations over time."
+        }
+      ],
+      "analytical_definitions": {
+        "growth_absolute": "Current observed value minus previous observed value.",
+        "growth_percentage": "Absolute change divided by prior observed value times 100; return NULL if the prior value is zero or unavailable.",
+        "commit_activity": "Count unique persisted commits in the selected period; do not equate commit count with developer count or code volume.",
+        "issue_counts": "Ordinary issues only; exclude every pull request marked by the pull_request property.",
+        "issue_closure_duration": "Closed timestamp minus creation timestamp, only where both timestamps are valid.",
+        "open_issue_age": "Observation time minus creation timestamp for issues still open.",
+        "pr_merge_duration": "Merge timestamp minus creation timestamp, only for merged pull requests with valid timestamps.",
+        "pr_merge_rate": "Merged pull requests divided by all closed pull requests (merged plus closed-unmerged); exclude open pull requests from the denominator.",
+        "language_percentage": "Language byte count divided by the total reported language bytes for that repository observation.",
+        "contributor_observation": "Cumulative contribution count at capture time. A difference between observations must not be labelled as an exact weekly contribution count."
+      },
+      "testing_layers": [
+        "Unit tests for normalization, classification, validation and deterministic hashing.",
+        "PostgreSQL integration tests for constraints, keys, upserts, transactions, checkpoints, history and snapshots.",
+        "Analytical SQL tests with known fixtures and expected output.",
+        "Fixture-based end-to-end tests from sanitized raw response through database persistence and analytical output."
+      ],
+      "testing_policy": "Default tests must not depend on live GitHub API availability. Use controlled synthetic fixtures. Preserve all 18 Step 4 reliability tests and add the approved transformation and analytics coverage.",
+      "transformation_analytics_test_scenarios": [
+        {
+          "id": "TR-01",
+          "scenario": "The same normalized record is processed twice.",
+          "expected": "No duplicate logical record is persisted."
+        },
+        {
+          "id": "TR-02",
+          "scenario": "The same entity is observed with changed approved fields.",
+          "expected": "One additional observed history version is recorded."
+        },
+        {
+          "id": "TR-03",
+          "scenario": "An API fixture contains fields outside the allowlist.",
+          "expected": "Unapproved fields are not persisted in raw sanitized files or relational storage."
+        },
+        {
+          "id": "TR-04",
+          "scenario": "An issue endpoint fixture contains the pull_request marker.",
+          "expected": "The record is classified as a pull request and excluded from ordinary issue totals."
+        },
+        {
+          "id": "TR-05",
+          "scenario": "A timestamp or numeric metric is invalid.",
+          "expected": "Validation fails with a clear reason."
+        },
+        {
+          "id": "TR-06",
+          "scenario": "Optional author/contributor identity is missing.",
+          "expected": "No fictitious GitHub user is created."
+        },
+        {
+          "id": "TR-07",
+          "scenario": "A language observation is repeated at the same weekly grain.",
+          "expected": "Only one valid snapshot remains at that grain."
+        },
+        {
+          "id": "TR-08",
+          "scenario": "A contributor fixture is incomplete.",
+          "expected": "No incomplete contributor snapshot is published."
+        },
+        {
+          "id": "TR-09",
+          "scenario": "A growth query has zero or missing prior value.",
+          "expected": "Percentage growth is NULL rather than an invented value or division error."
+        },
+        {
+          "id": "TR-10",
+          "scenario": "A pull request is closed without being merged.",
+          "expected": "No merge duration is assigned."
+        },
+        {
+          "id": "TR-11",
+          "scenario": "An older observation is replayed after a newer observation.",
+          "expected": "Current state is not regressed."
+        },
+        {
+          "id": "TR-12",
+          "scenario": "Known fixture records are aggregated by an analytical query.",
+          "expected": "The SQL result matches the predefined expected values."
+        }
+      ]
+    },
+    {
+      "step": 7,
+      "name": "Orchestration and scheduling architecture",
+      "status": "approved_frozen",
+      "decisions": {
+        "external_scheduler": "Native Windows Task Scheduler.",
+        "application_entry_point": "Python CLI application.",
+        "scheduled_tasks": "One daily scheduled task, not separate tasks for each resource.",
+        "daily_trigger_time": "06:00 Asia/Kolkata (IST).",
+        "execution_order": "Sequential repository and API-request processing; no parallel workers.",
+        "multiple_instance_policy": "IgnoreNew; a new scheduled instance is ignored while one is already running.",
+        "start_when_available": true,
+        "wake_computer": false,
+        "run_only_when_user_logged_on": true,
+        "retry_owner": "Python application using the frozen Step 4 retry policy; Task Scheduler must not add independent automatic retries.",
+        "logging": "Use frozen local structured application logs and basic Task Scheduler execution history; no pipeline_runs table or monitoring dashboard.",
+        "manual_operations": "Backfill and raw-batch replay are manual CLI operations and must not overlap scheduled execution."
+      },
+      "daily_work": [
+        "Repository metadata refresh",
+        "Incremental commits",
+        "Shared issues and pull-requests activity batch",
+        "Daily repository metric snapshots"
+      ],
+      "weekly_work": [
+        "Language observations",
+        "Contributor observations"
+      ],
+      "weekly_due_rule": "The Python application determines weekly due work per repository/resource. Run the first eligible complete observation in each Monday-based UTC week. If an attempt fails, a later eligible daily invocation may retry within that week. Do not create a backdated observation if the entire week was missed.",
+      "execution_failure_rules": [
+        "Continue independent repository/resource work after recoverable local failures where safe.",
+        "Stop on global fatal conditions such as invalid global credentials or unavailable PostgreSQL when safe persistence cannot continue.",
+        "Defer further API acquisition when rate-limit rules require it.",
+        "Return distinguishable success, partial/fatal failure and deferred outcomes.",
+        "Never allow a scheduled and manual run to overlap."
+      ],
+      "operational_caveat": "The task runs only in the normal user session. StartWhenAvailable does not make the system continuously available: execution depends on the computer and user session being available. A missed task may run when it next becomes eligible, but missed weekly observations cannot be fabricated or backdated."
+    },
+    {
+      "step": 8,
+      "name": "Analytics, acceptance criteria and release specification",
+      "status": "approved_frozen",
+      "release": {
+        "version": "1.0.0",
+        "product_name": "GitHub Analytics Platform",
+        "repository_name": "RepoTally",
+        "software_license": "MIT",
+        "copyright_holder": "Asif Ahamad",
+        "power_bi_mode": "Import",
+        "power_bi_refresh": "Manual local refresh from PostgreSQL.",
+        "power_bi_service_publication": "Not required.",
+        "hosting": "No hosted runtime or paid service is required for v1.0.0."
+      },
+      "power_bi_report_pages": [
+        {
+          "page": 1,
+          "name": "Portfolio Overview",
+          "visuals": [
+            "Configured repository count",
+            "Total observed stars and forks",
+            "Repository distribution by primary language",
+            "Repository comparison",
+            "Latest successful observation timestamp"
+          ]
+        },
+        {
+          "page": 2,
+          "name": "Growth and Activity",
+          "visuals": [
+            "Daily star and fork trends",
+            "Absolute and percentage growth",
+            "Commit activity by day/week",
+            "Repository and date filters"
+          ]
+        },
+        {
+          "page": 3,
+          "name": "Issues and Pull Requests",
+          "visuals": [
+            "Ordinary issues by current state",
+            "Pull requests by open, merged and closed-unmerged state",
+            "Pull-request merge rate with explicit denominator",
+            "Median issue-closure and pull-request-merge durations",
+            "Repository comparisons"
+          ]
+        },
+        {
+          "page": 4,
+          "name": "Languages and Contributors",
+          "visuals": [
+            "Language byte distribution",
+            "Language composition by repository",
+            "Top observed contributors",
+            "Cumulative contributor observations over time"
+          ]
+        }
+      ],
+      "release_documentation": [
+        "README.md",
+        "Architecture and data-flow documentation",
+        "Database design and ER diagram",
+        "Data dictionary",
+        "API specification and field allowlist",
+        "Processing, checkpoint and recovery guide",
+        "Analytics definitions and query guide",
+        "Testing guide and test results",
+        "Operations and troubleshooting guide",
+        "Release notes"
+      ],
+      "release_exclusions": [
+        "Web application or public API service",
+        "User accounts or multi-tenant access",
+        "Public hosted runtime or cloud refresh infrastructure",
+        "Automatic repository discovery",
+        "Source-code or README-body collection",
+        "Separate warehouse or dbt",
+        "Centralized monitoring, alerting or ETL operations dashboard",
+        "Distributed workers, message brokers or container orchestration",
+        "Mandatory cloud CI/CD"
+      ],
+      "acceptance_criteria": [
+        {
+          "id": "AC-01",
+          "criterion": "Exactly 30 repositories are configured: 8 owned and 22 external.",
+          "evidence": "Repository inventory and configuration validation."
+        },
+        {
+          "id": "AC-02",
+          "criterion": "ETLWatchtower and PersonalLLM remain excluded from the approved inventory.",
+          "evidence": "Configuration test."
+        },
+        {
+          "id": "AC-03",
+          "criterion": "Only approved public API resources and allowlisted fields are retained.",
+          "evidence": "Payload validation tests."
+        },
+        {
+          "id": "AC-04",
+          "criterion": "Pagination is completed before a batch is considered complete.",
+          "evidence": "Pagination fixture tests and batch manifests."
+        },
+        {
+          "id": "AC-05",
+          "criterion": "API credentials are absent from source code, raw payloads and logs.",
+          "evidence": "Security and configuration inspection."
+        },
+        {
+          "id": "AC-06",
+          "criterion": "Repository identity and source provenance are preserved.",
+          "evidence": "Database integrity tests."
+        },
+        {
+          "id": "AC-07",
+          "criterion": "Approved records persist in the existing 12-table model.",
+          "evidence": "Database schema and integration tests."
+        },
+        {
+          "id": "AC-08",
+          "criterion": "Repeated processing does not duplicate logical entity records.",
+          "evidence": "Idempotency tests."
+        },
+        {
+          "id": "AC-09",
+          "criterion": "Unchanged entity states do not create duplicate history records.",
+          "evidence": "History hash tests."
+        },
+        {
+          "id": "AC-10",
+          "criterion": "Older replayed observations do not overwrite newer current state.",
+          "evidence": "Stale-state tests."
+        },
+        {
+          "id": "AC-11",
+          "criterion": "Checkpoints advance only after successful transactions.",
+          "evidence": "Transaction and recovery tests."
+        },
+        {
+          "id": "AC-12",
+          "criterion": "Incomplete pagination or failed PR enrichment cannot publish an incomplete activity batch.",
+          "evidence": "Reliability tests."
+        },
+        {
+          "id": "AC-13",
+          "criterion": "Incomplete language or contributor observations cannot replace valid snapshots.",
+          "evidence": "Snapshot tests."
+        },
+        {
+          "id": "AC-14",
+          "criterion": "Repeated same-period snapshots respect the approved snapshot grain.",
+          "evidence": "Uniqueness and upsert tests."
+        },
+        {
+          "id": "AC-15",
+          "criterion": "All six analytical query groups return correct results against known fixtures.",
+          "evidence": "SQL tests."
+        },
+        {
+          "id": "AC-16",
+          "criterion": "Issue metrics exclude pull requests.",
+          "evidence": "Classification and aggregation tests."
+        },
+        {
+          "id": "AC-17",
+          "criterion": "Growth calculations handle zero or missing baselines correctly.",
+          "evidence": "Boundary-value tests."
+        },
+        {
+          "id": "AC-18",
+          "criterion": "Pull-request merge rates use the approved denominator.",
+          "evidence": "PR analytics fixture."
+        },
+        {
+          "id": "AC-19",
+          "criterion": "Closure and merge durations use valid timestamps and lifecycle definitions.",
+          "evidence": "SQL fixture tests."
+        },
+        {
+          "id": "AC-20",
+          "criterion": "Language percentages use reported byte counts.",
+          "evidence": "Known-value fixture."
+        },
+        {
+          "id": "AC-21",
+          "criterion": "Contributor comparisons are labelled as cumulative observations.",
+          "evidence": "Query definitions and report labels."
+        },
+        {
+          "id": "AC-22",
+          "criterion": "Collection limitations are visible in documentation and reporting.",
+          "evidence": "README and report inspection."
+        },
+        {
+          "id": "AC-23",
+          "criterion": "The scheduled application starts with the intended project Python environment.",
+          "evidence": "Windows Task Scheduler verification."
+        },
+        {
+          "id": "AC-24",
+          "criterion": "Concurrent scheduled instances are prevented.",
+          "evidence": "Execution test."
+        },
+        {
+          "id": "AC-25",
+          "criterion": "Daily and weekly workflows execute only when due.",
+          "evidence": "Scheduling tests."
+        },
+        {
+          "id": "AC-26",
+          "criterion": "Missed executions recover from committed checkpoints without inventing observations.",
+          "evidence": "Catch-up test."
+        },
+        {
+          "id": "AC-27",
+          "criterion": "Success, partial failure and deferral are distinguishable.",
+          "evidence": "Exit codes and logs."
+        },
+        {
+          "id": "AC-28",
+          "criterion": "A fresh setup can be completed from documentation without undocumented manual fixes.",
+          "evidence": "Clean setup walkthrough."
+        },
+        {
+          "id": "AC-29",
+          "criterion": "Unit, integration, analytics, scheduling and all frozen Step 4 reliability tests pass.",
+          "evidence": "Test execution results."
+        },
+        {
+          "id": "AC-30",
+          "criterion": "A complete demonstration can run on controlled fixtures without live GitHub API access.",
+          "evidence": "Reproducible demo."
+        }
+      ],
+      "known_limitations_to_disclose": [
+        "Initial commit backfill is limited to 30 days.",
+        "Initial issue and pull-request update backfill is limited to 90 days.",
+        "Historical snapshots begin when the platform begins collecting them.",
+        "Observed-state history is not a complete GitHub event log; intermediate changes can be missed.",
+        "Local scheduled execution depends on the computer and user session being available.",
+        "GitHub rate limits and outages can delay data acquisition.",
+        "Contributor counts are cumulative observations, not weekly contribution events.",
+        "Power BI refresh is manual and local; Power BI Service publication is excluded.",
+        "Repository metrics are observations and may differ from current live GitHub values."
+      ]
+    }
+  ],
+  "repository_structure": {
+    "status": "approved_frozen",
+    "architecture_style": "Modular monolith with one Python package.",
+    "python_package": "src/repotally/",
+    "approved_top_level_layout": [
+      "config/",
+      "src/repotally/",
+      "sql/schema/",
+      "sql/views/",
+      "sql/checks/",
+      "tests/unit/",
+      "tests/integration/",
+      "tests/analytics/",
+      "tests/scheduling/",
+      "tests/fixtures/",
+      "scripts/",
+      "docs/",
+      "dashboard/",
+      "data/raw/",
+      "logs/",
+      "README.md",
+      "pyproject.toml",
+      "requirements.txt (only if maintained as a generated pinned export from pyproject.toml)",
+      "requirements-dev.txt (only if maintained as a generated pinned export from pyproject.toml)",
+      ".env.example",
+      ".gitignore",
+      "LICENSE"
+    ],
+    "python_package_modules": [
+      "cli/",
+      "core/",
+      "api/",
+      "ingestion/",
+      "processing/",
+      "persistence/",
+      "snapshots/",
+      "analytics/",
+      "scheduling/",
+      "logging/"
+    ],
+    "configuration_policy": "pyproject.toml is the authoritative source for package metadata, dependencies and Python tooling configuration. Do not duplicate pytest or Ruff settings in separate configuration files without a demonstrated need. If requirements files are used, they must be generated/maintained as reproducible exports and must not become a second independent dependency source of truth.",
+    "runtime_data_policy": "data/raw/ and logs/ are logical runtime locations and must be excluded from Git. They may be redirected to configurable locations in the E: workspace.",
+    "license_policy": "Include an MIT LICENSE for the project code with Asif Ahamad as copyright holder. The project license does not change rights or terms applicable to external repository data."
+  },
+  "implementation_prerequisites_and_verification_items": [
+    {
+      "id": "PRE-01",
+      "item": "Recover the exact approved list of 30 repositories from the original Step 1 decision record.",
+      "status": "not_present_in_repository_or_consolidated_handoff_context",
+      "agent_action": "Do not invent, auto-discover or substitute repository names. Stop before writing config/repositories.yaml if the approved list is unavailable."
+    },
+    {
+      "id": "PRE-02",
+      "item": "Verify Python 3.14.x is installed and accessible on the target Windows machine.",
+      "status": "must_be_checked_locally",
+      "agent_action": "Do not silently install Python globally, change PATH or alter system settings. Report the result and request user action/approval if the runtime is missing."
+    },
+    {
+      "id": "PRE-03",
+      "item": "Verify the existing PostgreSQL 18 service and local development access.",
+      "status": "must_be_checked_locally",
+      "agent_action": "Do not change existing databases, roles, passwords, services or data. Use a dedicated RepoTally database/schema only after explicit setup approval. Never display credentials."
+    },
+    {
+      "id": "PRE-04",
+      "item": "Confirm the local RepoTally working directory.",
+      "status": "must_be_checked_locally",
+      "agent_action": "The user normally keeps projects on E:, but do not assume or relocate the repository. Inspect the actual opened workspace."
+    },
+    {
+      "id": "PRE-05",
+      "item": "Register the real Windows Task Scheduler task only after implementation and explicit user authorization.",
+      "status": "not_authorized_yet",
+      "agent_action": "It is acceptable to implement a documented task definition or helper script in an authorized milestone; do not register, enable or run the actual OS task without explicit approval."
+    },
+    {
+      "id": "PRE-06",
+      "item": "Create and verify the actual Power BI .pbix report in Power BI Desktop.",
+      "status": "implementation_deliverable_not_yet_created",
+      "agent_action": "Do not fabricate a placeholder .pbix or claim the report exists. Implement SQL/report specifications and provide a verifiable manual Power BI build/validation process where needed."
+    },
+    {
+      "id": "PRE-07",
+      "item": "Recover the complete frozen Step 2 endpoint matrix and field-by-field allowlist for each resource.",
+      "status": "not_present_in_repository_or_consolidated_handoff_context",
+      "agent_action": "Do not invent endpoint paths, query parameters or allowed field names. The known issue/PR discovery strategy is recorded, but the full per-resource specification must be recovered from the approved Step 2 record before implementing API resource mappings or raw sanitizers."
+    },
+    {
+      "id": "PRE-08",
+      "item": "Confirm the detailed approved Step 3 table relationships, column requirements and key/grain rules at DDL implementation time.",
+      "status": "table list_and_responsibilities_recorded; full_DDL_detail_must_be_checked_against_original_step_3_record",
+      "agent_action": "The 12-table model and table responsibilities are frozen. Do not change them. Before DDL, inspect the original Step 3 detail if available; if a material column, key, relationship or grain decision is missing, stop and ask rather than silently inventing a design."
+    }
+  ],
+  "global_non_goals": [
+    "No source-code or README-body collection.",
+    "No repository discovery crawler or automatic expansion beyond the approved 30.",
+    "No dbt or dimensional warehouse.",
+    "No pipeline_runs table.",
+    "No centralized observability, monitoring, alerting or monitoring dashboard.",
+    "No Airflow, Prefect, APScheduler, Docker, WSL2, Spark, Kafka, Redis or Kubernetes.",
+    "No microservices or distributed workers.",
+    "No mandatory cloud hosting, paid services or cloud CI/CD.",
+    "No public web application, public API or multi-tenant service."
+  ],
+  "change_control": {
+    "rule": "A frozen decision can change only after the user explicitly asks for or approves the change.",
+    "required_change_record": [
+      "Affected decision ID(s)",
+      "Reason and evidence for the proposed change",
+      "Impact on data model, code, tests, documentation, cost and portfolio boundaries",
+      "Alternative options and recommendation",
+      "Explicit user approval before editing the frozen decision"
+    ],
+    "unapproved_changes": "Do not implement them."
+  }
+}

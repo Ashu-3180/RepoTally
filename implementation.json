@@ -1,0 +1,620 @@
+{
+  "schema_version": "1.0.0",
+  "document_type": "implementation_execution_plan",
+  "project": "RepoTally",
+  "project_state_file": "project_state.json",
+  "project_context_file": "project_context.json",
+  "universal_rules_file": "universal_rules.json",
+  "implementation_status": {
+    "status": "not_started",
+    "plan_status": "proposed_milestone_sequence_derived_from_frozen_design",
+    "authorization": "No milestone is authorized merely because this file exists. The user must explicitly authorize each milestone before work begins.",
+    "working_mode": "One milestone at a time. Analyze, implement only the authorized scope, verify, report and stop for review.",
+    "current_milestone": null,
+    "completed_milestones": [],
+    "important": "Do not implement all milestones in one pass, do not automatically continue to the next milestone, and do not change frozen decisions."
+  },
+  "implementation_objectives": [
+    "Build the approved RepoTally modular-monolith application in the existing GitHub repository.",
+    "Preserve the exact eight-step frozen architecture and repository structure.",
+    "Implement a reliable, testable GitHub API ingestion and incremental processing workflow.",
+    "Deliver the existing 12-table PostgreSQL relational model and six analytical query groups.",
+    "Deliver lightweight Windows Task Scheduler integration without adding an orchestration framework.",
+    "Deliver the approved local Power BI report and v1.0.0 documentation/release evidence.",
+    "Keep development resource usage and external service costs low."
+  ],
+  "mandatory_preflight": {
+    "must_run_before_first_implementation_milestone": true,
+    "checks": [
+      {
+        "id": "PF-01",
+        "check": "Read all four handoff files.",
+        "expected": "No unresolved contradiction between project_state.json, project_context.json, implementation.json and universal_rules.json."
+      },
+      {
+        "id": "PF-02",
+        "check": "Inspect current repository path, branch, working tree, HEAD and file tree using read-only Git commands.",
+        "expected": "Know the actual state before creating or replacing any file. Preserve user changes."
+      },
+      {
+        "id": "PF-03",
+        "check": "Verify Python 3.14.x availability.",
+        "expected": "Use the approved runtime. If unavailable, stop and report; do not install Python globally or change PATH without approval."
+      },
+      {
+        "id": "PF-04",
+        "check": "Verify local PostgreSQL 18 availability and the user's intended development database access when a database milestone is authorized.",
+        "expected": "Do not select an unapproved existing database, alter other project databases, expose credentials or perform destructive database actions."
+      },
+      {
+        "id": "PF-05",
+        "check": "Recover the exact approved Step 1 inventory of 30 repositories.",
+        "expected": "Exactly 8 owned and 22 external repositories, with ETLWatchtower and PersonalLLM excluded. If the exact names cannot be recovered, stop before generating a populated repository inventory and ask the user. Never guess."
+      },
+      {
+        "id": "PF-06",
+        "check": "Confirm the actual workspace path and available disk space.",
+        "expected": "Use the opened repository and user's existing workspace; do not move the repository or runtime data without approval."
+      },
+      {
+        "id": "PF-07",
+        "check": "Recover the complete frozen Step 2 endpoint matrix and field-by-field allowlist for each API resource.",
+        "expected": "Do not invent endpoint paths, query parameters or allowed fields. The approved issue/PR discovery amendment is recorded, but the full resource specification must be available before implementing API resource mappings and sanitizers."
+      },
+      {
+        "id": "PF-08",
+        "check": "Check the original frozen Step 3 table/column/key/grain detail before writing DDL.",
+        "expected": "Preserve the 12 frozen tables and relationships. If material DDL detail is not available, stop and ask instead of silently designing a replacement."
+      }
+    ],
+    "preflight_failure_policy": "Report the failed check, evidence and the minimum user action needed. Do not work around a failed preflight by changing an approved decision."
+  },
+  "milestone_execution_protocol": {
+    "before_each_milestone": [
+      "Wait for the user's explicit authorization for that milestone.",
+      "Read the relevant frozen decisions and this milestone's scope.",
+      "Inspect the current files and relevant dependencies; do not assume prior agent context is complete.",
+      "Explain the intended changes, key assumptions, risks, test plan and files likely to be touched before implementing.",
+      "If a material ambiguity or conflict with a frozen decision is found, stop and ask the user before implementation."
+    ],
+    "during_each_milestone": [
+      "Implement only the currently authorized milestone.",
+      "Prefer small, focused changes and minimal dependencies.",
+      "Do not refactor unrelated files or perform speculative cleanup.",
+      "Use synthetic fixtures for routine tests; do not call the live GitHub API unless the user separately authorizes a live smoke test.",
+      "Run targeted tests first and broader tests only when justified by the milestone.",
+      "Do not proceed into unfinished future milestone scope."
+    ],
+    "after_each_milestone": [
+      "Run the milestone's acceptance checks and relevant tests.",
+      "Inspect the final diff and verify no secrets, raw runtime data or generated files were added.",
+      "Report files changed, design choices made, commands/tests run, actual results, failures, known limitations and any remaining work.",
+      "Do not mark a milestone complete if required checks failed or were not run; report it as blocked or partially complete.",
+      "Stop and wait for the user and ChatGPT review before starting another milestone."
+    ],
+    "checkpoint_after_success": "After ChatGPT/user verification of each successful milestone, pause and ask whether the user wants to commit and push manually at that checkpoint or continue without committing. The coding agent must not stage, commit or push. Do not start the next milestone until the user explicitly authorizes it.",
+    "resource_policy": "Use the smallest reasonable set of commands and tests. Avoid unnecessary full API runs, repeated dependency resolution, broad test loops and expensive computation."
+  },
+  "milestones": [
+    {
+      "id": "M0",
+      "name": "Repository foundation and preflight",
+      "status": "not_started",
+      "requires_explicit_user_authorization": true,
+      "dependencies": [],
+      "goal": "Turn the current README-only skeleton into the approved repository structure without implementing pipeline behaviour.",
+      "scope": [
+        "Run and report the mandatory preflight checks.",
+        "Create the approved directory skeleton and src/repotally package layout.",
+        "Create pyproject.toml as the authoritative package/dependency/tool configuration file.",
+        "Add the MIT LICENSE with Asif Ahamad as copyright holder.",
+        "Create .gitignore for virtual environments, .env, raw runtime data, logs, caches, local database dumps and generated artifacts.",
+        "Create .env.example containing variable names and safe placeholders only.",
+        "Update README.md to reflect the frozen 30-repository project scope, current architecture and not-yet-implemented status.",
+        "Create documentation skeleton files and basic package entry-point placeholders only where needed."
+      ],
+      "prerequisites_and_stop_conditions": [
+        "Do not populate config/repositories.yaml with guessed repository names. If the exact approved Step 1 inventory is unavailable, create only a clearly marked schema/template or defer the populated inventory, and request the list before any acquisition milestone.",
+        "If Python 3.14.x is unavailable, report it and do not alter global Python installation or PATH.",
+        "Do not create a database, register a Windows task or execute live API requests in M0."
+      ],
+      "deliverables": [
+        "Approved directory skeleton",
+        "src/repotally package skeleton",
+        "pyproject.toml",
+        "LICENSE (MIT)",
+        ".gitignore",
+        ".env.example",
+        "Updated README.md",
+        "Documentation skeleton"
+      ],
+      "verification": [
+        "Inspect the complete resulting tree against project_state.json.",
+        "Validate pyproject.toml syntax and package metadata.",
+        "Verify .gitignore excludes .env, .venv, data/raw, logs, caches and generated artifacts.",
+        "Verify no real token, password, raw API payload or database dump is present.",
+        "Verify README no longer states 20 repositories or that design is pending."
+      ],
+      "must_not_do": [
+        "Do not implement API ingestion or database logic.",
+        "Do not install global packages or modify system environment variables.",
+        "Do not add Airflow, Prefect, Docker, WSL2 or CI/CD.",
+        "Do not commit or push."
+      ]
+    },
+    {
+      "id": "M1",
+      "name": "PostgreSQL schema implementation",
+      "status": "not_started",
+      "requires_explicit_user_authorization": true,
+      "dependencies": [
+        "M0"
+      ],
+      "goal": "Implement the already-approved 12-table github_analytics relational model without redesigning it.",
+      "scope": [
+        "Translate the frozen Step 3 model into ordered SQL DDL files under sql/schema/.",
+        "Implement the 12 approved tables and their approved relationships, primary keys, foreign keys, uniqueness rules, CHECK constraints, NOT NULL constraints and query-driven indexes.",
+        "Implement safe schema setup that does not destructively drop existing data.",
+        "Add schema verification tests and a documented schema setup procedure."
+      ],
+      "approved_tables": [
+        "repositories",
+        "github_users",
+        "commits",
+        "issues",
+        "issue_history",
+        "pull_requests",
+        "pull_request_history",
+        "repository_snapshots",
+        "repository_language_snapshots",
+        "repository_contributor_snapshots",
+        "ingestion_state",
+        "raw_payload_manifest"
+      ],
+      "prerequisites_and_stop_conditions": [
+        "Use schema name github_analytics and PostgreSQL 18.",
+        "Confirm the target development database with the user before executing DDL against it if it has not already been explicitly selected.",
+        "Do not drop, truncate or alter unrelated schemas, tables, databases, roles or user data.",
+        "Do not add pipeline_runs, JSONB copies of full payloads, dbt, ORM or a dimensional warehouse.",
+        "If an exact relationship or column rule cannot be derived from the frozen design, report the narrow ambiguity instead of silently redesigning the model.",
+        "Before writing DDL, verify detailed table/column/key/grain decisions against the original approved Step 3 record. If material details are missing, stop and ask; do not silently design a replacement."
+      ],
+      "deliverables": [
+        "Ordered SQL DDL scripts",
+        "Schema validation tests",
+        "Database setup documentation",
+        "ER diagram source or diagram reflecting the approved 12 tables"
+      ],
+      "verification": [
+        "Verify exactly 12 approved tables exist in the target schema.",
+        "Verify expected keys, constraints and foreign keys.",
+        "Verify duplicate identities and invalid states/negative metrics are rejected.",
+        "Verify deactivation does not delete historical data.",
+        "Verify no pipeline_runs table or separate warehouse was introduced."
+      ],
+      "must_not_do": [
+        "Do not redesign the 12-table schema.",
+        "Do not run destructive database commands.",
+        "Do not use an ORM or migration framework.",
+        "Do not commit or push."
+      ]
+    },
+    {
+      "id": "M2",
+      "name": "Application core, configuration and shared utilities",
+      "status": "not_started",
+      "requires_explicit_user_authorization": true,
+      "dependencies": [
+        "M0"
+      ],
+      "goal": "Build the small shared foundation used by all RepoTally workflows.",
+      "scope": [
+        "Implement validated application settings and environment-variable loading.",
+        "Implement the repository configuration loader and validation for the exact approved 30-repository inventory once supplied.",
+        "Implement shared domain types, constants and focused exception classes.",
+        "Implement UTC timestamp helpers, UUID/batch identifier helpers and canonical allowlisted-field hashing utilities.",
+        "Implement structured standard-output and rotating local file logging using the frozen fields.",
+        "Implement safe local path resolution for source files, raw batches and logs."
+      ],
+      "configuration_rules": [
+        "No token or password is stored in source code or committed configuration.",
+        "The token is obtained from an environment variable and never printed.",
+        "Repository inventory has exactly 30 entries: 8 owned and 22 external; ETLWatchtower and PersonalLLM are excluded.",
+        "Configuration validation fails clearly for missing or duplicate repository identities."
+      ],
+      "verification": [
+        "Unit tests for settings, required/optional values, UTC conversion, hashing and configuration validation.",
+        "Verify the repository inventory count and ownership split when the approved list is available.",
+        "Verify logs do not contain credentials or disallowed payload text.",
+        "Verify runtime data paths can be redirected without moving the source repository."
+      ],
+      "must_not_do": [
+        "Do not guess repository names.",
+        "Do not log environment-variable values or secret configuration.",
+        "Do not create a new monitoring subsystem.",
+        "Do not commit or push."
+      ]
+    },
+    {
+      "id": "M3",
+      "name": "GitHub REST API client and transport reliability",
+      "status": "not_started",
+      "requires_explicit_user_authorization": true,
+      "dependencies": [
+        "M2"
+      ],
+      "goal": "Implement a small direct REST client for approved public GitHub API resources.",
+      "scope": [
+        "Implement Requests-based HTTP session/client and read-only authentication.",
+        "Implement Link-header pagination and completeness detection.",
+        "Implement configurable request timeout and the frozen bounded exponential backoff with jitter.",
+        "Respect Retry-After, X-RateLimit-Reset and GitHub rate-limit headers; treat secondary rate limits according to Step 4.",
+        "Classify retriable, deferred and fatal HTTP/API responses.",
+        "Provide deterministic response fixtures and transport tests."
+      ],
+      "frozen_retry_values": {
+        "max_attempts": 5,
+        "initial_delay_seconds": 2,
+        "multiplier": 2,
+        "max_delay_seconds": 60,
+        "jitter": true,
+        "default_timeout_seconds": 30,
+        "secondary_rate_limit_minimum_wait_seconds": 60
+      },
+      "verification": [
+        "Fixture tests for single-page and multi-page pagination.",
+        "Verify incomplete pagination cannot be reported as a complete batch.",
+        "Verify retries stop at the frozen attempt limit.",
+        "Verify rate-limit headers and Retry-After are respected.",
+        "Verify no write scopes or write API endpoints are used.",
+        "Verify tokens are absent from logs, exceptions and test output."
+      ],
+      "live_api_policy": "Use mock/fixture responses by default. A live API smoke test requires separate explicit user authorization and must be bounded to an agreed small request set.",
+      "must_not_do": [
+        "Do not introduce a GitHub SDK in place of the direct REST client.",
+        "Do not add parallel workers or request concurrency.",
+        "Do not run the full 30-repository collection merely to test the client.",
+        "Do not commit or push."
+      ],
+      "prerequisites_and_stop_conditions": [
+        "Recover the complete frozen Step 2 endpoint matrix and field-by-field allowlist for every resource before implementing endpoint mappings or sanitizers.",
+        "Do not invent endpoint paths, query parameters or allowed field names.",
+        "Use the approved shared issue/PR discovery amendment exactly as recorded in project_state.json."
+      ]
+    },
+    {
+      "id": "M4",
+      "name": "Allowlisted raw acquisition and resource ingestion",
+      "status": "not_started",
+      "requires_explicit_user_authorization": true,
+      "dependencies": [
+        "M1",
+        "M2",
+        "M3"
+      ],
+      "goal": "Implement the approved resource acquisition workflows and complete sanitized raw batches.",
+      "scope": [
+        "Implement acquisition modules for repository metadata, commits, issue/PR discovery, languages and contributors.",
+        "Use only the frozen API endpoints, fields and source rules.",
+        "Implement the shared issue/PR discovery and PR detail enrichment strategy.",
+        "Sanitize every API page through the approved field allowlist before raw persistence.",
+        "Write complete local raw JSON batches and UUID-based manifest/provenance metadata.",
+        "Mark a batch complete only after all required pages and enrichments are acquired and validated.",
+        "Keep raw payload files outside Git."
+      ],
+      "verification": [
+        "Fixture tests for each resource type.",
+        "Verify forbidden fields such as titles/bodies and source content are not retained.",
+        "Verify issues and PRs are classified using the pull_request marker.",
+        "Verify PR detail enrichment failure invalidates the shared activity batch.",
+        "Verify manifests preserve repository/resource/batch provenance.",
+        "Verify incomplete pagination is not marked complete."
+      ],
+      "must_not_do": [
+        "Do not collect repository source code or README bodies.",
+        "Do not retain complete raw API responses without allowlist sanitization.",
+        "Do not add repositories beyond the approved 30.",
+        "Do not make live API requests without explicit approval.",
+        "Do not commit or push."
+      ]
+    },
+    {
+      "id": "M5",
+      "name": "Normalization, incremental persistence, history and recovery",
+      "status": "not_started",
+      "requires_explicit_user_authorization": true,
+      "dependencies": [
+        "M1",
+        "M2",
+        "M4"
+      ],
+      "goal": "Implement the approved normalized entity writes and frozen reliable incremental-processing semantics.",
+      "scope": [
+        "Implement normalization and validation for all approved resource records.",
+        "Implement current-state entity upserts and immutable commit identity handling.",
+        "Implement issue and pull-request current-state plus observed-history persistence.",
+        "Implement canonical SHA-256 observed-state deduplication.",
+        "Implement per-repository/resource checkpoint handling and the shared issue/PR checkpoint pair.",
+        "Implement transaction boundaries and SELECT FOR UPDATE checkpoint validation.",
+        "Implement complete sanitized raw-batch replay.",
+        "Implement source-timestamp guards to prevent stale current-state regression.",
+        "Implement integrity verification before checkpoint advancement."
+      ],
+      "frozen_processing_rules": [
+        "Watermark is the end of the last successfully committed extraction window.",
+        "Per-repository/resource checkpoints, with issue and PR checkpoints advanced together.",
+        "Initial backfill: commits 30 days; issues/PR updates 90 days.",
+        "Five-minute overlap and UTC window boundary captured once per run.",
+        "Transaction scope per repository/resource.",
+        "Raw manifests, upserts, history, integrity checks and checkpoint update commit atomically.",
+        "PR enrichment failure prevents issue/PR activity batch commit.",
+        "Failed batches do not advance watermarks.",
+        "Incomplete raw batches are not replayed as complete.",
+        "At-least-once API acquisition and effectively-once logical persistence."
+      ],
+      "verification": [
+        "Run all applicable frozen REL-01 through REL-18 tests.",
+        "Verify duplicate batches do not duplicate logical records or history.",
+        "Verify older observations do not regress current state.",
+        "Verify rollback leaves no partial entity/history/checkpoint updates.",
+        "Verify crash recovery and raw replay do not create duplicates.",
+        "Verify issue and PR checkpoints advance together or neither advances.",
+        "Verify an empty successful window can advance its checkpoint according to the frozen rule."
+      ],
+      "must_not_do": [
+        "Do not add a pipeline_runs table.",
+        "Do not implement centralized monitoring or alerting.",
+        "Do not introduce message queues, distributed locks or CDC.",
+        "Do not change frozen checkpoint, overlap, retry, transaction or history semantics.",
+        "Do not commit or push."
+      ]
+    },
+    {
+      "id": "M6",
+      "name": "Daily and weekly snapshot workflows",
+      "status": "not_started",
+      "requires_explicit_user_authorization": true,
+      "dependencies": [
+        "M1",
+        "M2",
+        "M4",
+        "M5"
+      ],
+      "goal": "Implement the approved snapshot grains and atomic publication rules.",
+      "scope": [
+        "Implement daily repository metric observations per repository and UTC calendar date.",
+        "Implement weekly language observations per repository/language/Monday-based UTC week.",
+        "Implement weekly contributor observations per repository/contributor/Monday-based UTC week.",
+        "Validate full pagination/completeness before snapshot publication.",
+        "Publish a complete snapshot atomically and preserve the previous valid snapshot after a failed refresh.",
+        "Make same-grain reruns idempotent."
+      ],
+      "verification": [
+        "Verify one valid repository snapshot per repository/date grain.",
+        "Verify one valid language/contributor record per approved weekly grain.",
+        "Verify repeated same-week observations replace/update the approved grain without duplicates.",
+        "Verify incomplete contributor or language responses do not publish partial snapshots.",
+        "Verify failed refresh preserves the prior valid snapshot.",
+        "Verify contributor values are treated as cumulative observations."
+      ],
+      "must_not_do": [
+        "Do not fabricate or backdate missed observations.",
+        "Do not call cumulative contributor counts weekly contribution totals.",
+        "Do not add new tables or warehouse structures.",
+        "Do not commit or push."
+      ]
+    },
+    {
+      "id": "M7",
+      "name": "Analytical SQL and analytical correctness tests",
+      "status": "not_started",
+      "requires_explicit_user_authorization": true,
+      "dependencies": [
+        "M1",
+        "M5",
+        "M6"
+      ],
+      "goal": "Implement the six approved analytical query groups over the existing relational model.",
+      "scope": [
+        "Create reusable PostgreSQL SQL files or regular views under sql/views/.",
+        "Implement repository comparison.",
+        "Implement repository growth with correct LAG/baseline handling.",
+        "Implement commit activity by repository and time period.",
+        "Implement ordinary issue lifecycle analytics.",
+        "Implement pull-request lifecycle and approved merge-rate analytics.",
+        "Implement language composition and cumulative contributor observation analytics.",
+        "Add SQL data-integrity assertions under sql/checks/ where appropriate."
+      ],
+      "mandatory_metric_definitions": {
+        "growth_percentage": "Return NULL when the prior observation is zero or unavailable.",
+        "commit_activity": "Use unique persisted commits and the approved committer timestamp.",
+        "issue_metrics": "Exclude pull requests from ordinary issue counts.",
+        "issue_closure_duration": "closed_at minus created_at for valid closed issues.",
+        "open_issue_age": "Observation time minus created_at for open issues.",
+        "pr_merge_duration": "merged_at minus created_at for merged PRs only.",
+        "pr_merge_rate": "Merged PRs divided by all closed PRs (merged plus closed-unmerged); open PRs excluded.",
+        "language_percentage": "Language bytes divided by total reported bytes in the repository observation.",
+        "contributors": "Cumulative point-in-time observations; never label as exact weekly contribution events."
+      },
+      "verification": [
+        "Test every query group against controlled fixture data and known expected results.",
+        "Test zero baseline and NULL handling.",
+        "Test issue/PR separation and merge-rate denominator.",
+        "Test timestamp and duration calculations.",
+        "Test language percentage arithmetic and zero/missing language observations.",
+        "Test contributor observation labels and interpretation."
+      ],
+      "must_not_do": [
+        "Do not create a dimensional warehouse, data mart or separate analytics database.",
+        "Do not add dbt, materialized-view framework or separate analytics engine.",
+        "Do not move analytical definitions into Power BI when they belong in approved SQL.",
+        "Do not claim lifetime or unobserved history.",
+        "Do not commit or push."
+      ]
+    },
+    {
+      "id": "M8",
+      "name": "CLI workflow execution and Windows Task Scheduler integration",
+      "status": "not_started",
+      "requires_explicit_user_authorization": true,
+      "dependencies": [
+        "M2",
+        "M3",
+        "M4",
+        "M5",
+        "M6"
+      ],
+      "goal": "Provide one reliable Python CLI entry point and a documented native Windows scheduling configuration.",
+      "scope": [
+        "Implement the CLI entry point and preflight checks.",
+        "Implement the frozen sequential workflow order and daily/weekly due-work logic.",
+        "Process repositories sequentially and avoid parallel workers.",
+        "Implement safe continuation after independent recoverable failures and stop on global fatal conditions.",
+        "Return distinguishable success, partial/fatal failure and deferred outcomes.",
+        "Provide Windows Task Scheduler setup instructions or a reviewed helper script consistent with the frozen task settings.",
+        "Document manual backfill and raw replay CLI operations and prevent overlap with scheduled execution."
+      ],
+      "frozen_task_settings": {
+        "scheduler": "Windows Task Scheduler",
+        "task_count": 1,
+        "daily_time": "06:00 Asia/Kolkata",
+        "multiple_instances": "IgnoreNew",
+        "start_when_available": true,
+        "wake_computer": false,
+        "run_only_when_user_logged_on": true,
+        "automatic_scheduler_retries": false,
+        "python_executable": "Absolute path to the project venv interpreter.",
+        "working_directory": "Absolute path to the confirmed RepoTally project root.",
+        "identity": "Normal user account with least privilege."
+      },
+      "verification": [
+        "Test CLI startup and configuration/database preflight.",
+        "Test daily and weekly due-work determination using controlled dates.",
+        "Test IgnoreNew/single-instance coordination in a safe test harness.",
+        "Test distinguishable process outcomes.",
+        "Verify manual and scheduled workflows cannot overlap.",
+        "Verify the documented task uses the intended venv interpreter and working directory."
+      ],
+      "authorization_boundary": "The agent may create and validate task documentation or a helper script only within an authorized milestone. It must not register, enable, trigger or delete the real Windows Task Scheduler task without separate explicit user authorization.",
+      "must_not_do": [
+        "Do not add APScheduler, Airflow, Prefect, Docker or WSL2.",
+        "Do not add Task Scheduler automatic retries.",
+        "Do not create a continuously running scheduler loop.",
+        "Do not wake the computer or run in a logged-off session.",
+        "Do not register the actual OS task without authorization.",
+        "Do not commit or push."
+      ]
+    },
+    {
+      "id": "M9",
+      "name": "Power BI report, documentation and v1.0.0 release verification",
+      "status": "not_started",
+      "requires_explicit_user_authorization": true,
+      "dependencies": [
+        "M0",
+        "M1",
+        "M2",
+        "M3",
+        "M4",
+        "M5",
+        "M6",
+        "M7",
+        "M8"
+      ],
+      "goal": "Complete the approved local report, documentation and release evidence without adding hosted infrastructure or scope.",
+      "scope": [
+        "Complete README and all approved architecture, database, data dictionary, API, processing/recovery, analytics, testing, operations and release documentation.",
+        "Prepare the four-page Power BI report specification and PostgreSQL Import-mode data connections.",
+        "Build/verify the actual RepoTally.pbix report in Power BI Desktop; do not create a fake placeholder artifact.",
+        "Add genuine report screenshots to dashboard/screenshots/ after the report exists.",
+        "Run the full approved acceptance suite, including REL-01 through REL-18 and AC-01 through AC-30.",
+        "Perform a clean setup walkthrough and a fixture-based end-to-end demonstration.",
+        "Document known limitations, source attribution, coverage periods and license terms.",
+        "Prepare v1.0.0 release notes and a release-readiness report."
+      ],
+      "power_bi_pages": [
+        "Portfolio Overview",
+        "Growth and Activity",
+        "Issues and Pull Requests",
+        "Languages and Contributors"
+      ],
+      "power_bi_rules": [
+        "Use PostgreSQL Import mode.",
+        "Use manual local refresh.",
+        "Display source observation/report refresh timestamps accurately.",
+        "Do not require Power BI Service or cloud publication.",
+        "Do not label cumulative contributor counts as weekly activity."
+      ],
+      "release_gate": [
+        "All required acceptance criteria pass or any explicitly waived item is documented with user approval.",
+        "All 18 Step 4 reliability tests pass.",
+        "Transformation, SQL, scheduling and end-to-end tests pass.",
+        "The exact 30-repository inventory is verified as 8 owned and 22 external.",
+        "No secret, runtime raw payload, log, local database dump or generated cache is committed.",
+        "README and report communicate the collection period and known limitations.",
+        "The actual Power BI artifact is verified, not assumed."
+      ],
+      "must_not_do": [
+        "Do not publish a cloud service or require paid hosting.",
+        "Do not add web application, public API, accounts or multi-tenancy.",
+        "Do not add monitoring or warehouse capabilities.",
+        "Do not claim v1.0.0 is released until all mandatory release evidence is verified and the user authorizes release actions.",
+        "Do not create a GitHub Release, tag, commit or push."
+      ]
+    }
+  ],
+  "cross_milestone_acceptance_requirements": {
+    "source_and_inventory": [
+      "Exactly 30 configured repositories: 8 owned and 22 external.",
+      "ETLWatchtower and PersonalLLM excluded.",
+      "Only approved resources/fields retained.",
+      "Full pagination required for batch completeness.",
+      "Credentials excluded from source, payloads and logs."
+    ],
+    "persistence_and_incremental_processing": [
+      "Exactly 12 approved tables in github_analytics.",
+      "Idempotent entity persistence and history deduplication.",
+      "Source-timestamp protection against stale updates.",
+      "Atomic transaction/checkpoint behaviour.",
+      "Shared issue/PR transaction and checkpoint semantics.",
+      "Incomplete batches/snapshots cannot be published as complete."
+    ],
+    "analytics": [
+      "All six approved query groups have fixture-based expected-result tests.",
+      "Correct PR exclusion from issue analytics.",
+      "Correct growth, merge-rate, lifecycle, language and contributor semantics.",
+      "Coverage and historical limitations are disclosed."
+    ],
+    "scheduling": [
+      "One native Windows daily task at 06:00 IST.",
+      "Python owns workflow sequencing, due-work decisions and retries.",
+      "Sequential execution and IgnoreNew single-instance policy.",
+      "No scheduler-managed retry, distributed execution or background service."
+    ],
+    "release": [
+      "AC-01 through AC-30 pass.",
+      "REL-01 through REL-18 pass.",
+      "Fixture-based demo works without live GitHub API access.",
+      "Local Power BI report is verified.",
+      "Documentation is complete and setup is reproducible."
+    ]
+  },
+  "change_control_and_blockers": {
+    "frozen_decisions": "Do not change the approved architecture, table count, resource scope, retry/checkpoint rules, snapshot grains, runtime, scheduler, analytics definitions, dashboard scope or portfolio boundaries without explicit user approval.",
+    "technical_issue_process": [
+      "Stop the affected task.",
+      "Identify the exact milestone and frozen decision ID involved.",
+      "Explain the observed technical issue and provide evidence.",
+      "Offer the smallest compatible solution and alternatives.",
+      "Wait for user approval before amending a frozen decision."
+    ],
+    "unresolved_preimplementation_items": [
+      "Recover the exact approved list of 30 repository names; do not guess.",
+      "Verify Python 3.14.x availability on the user's Windows machine.",
+      "Confirm the local PostgreSQL development database target before any DDL execution.",
+      "Confirm the actual repository working directory.",
+      "Obtain separate authorization before registering the actual Windows Task Scheduler task.",
+      "Build and verify the actual Power BI .pbix file in Power BI Desktop; do not fabricate it."
+    ]
+  }
+}

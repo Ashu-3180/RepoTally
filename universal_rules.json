@@ -1,0 +1,253 @@
+{
+  "schema_version": "1.0.0",
+  "document_type": "universal_coding_agent_rules",
+  "applies_to": [
+    "Cursor",
+    "Codex",
+    "Claude Code",
+    "Any other coding agent or automated development tool working on RepoTally"
+  ],
+  "mandatory": true,
+  "priority": "These rules apply to every RepoTally implementation milestone and every coding-agent session. They are not optional suggestions.",
+  "project": "RepoTally",
+  "required_reading_order": [
+    "project_state.json",
+    "project_context.json",
+    "implementation.json",
+    "universal_rules.json"
+  ],
+  "core_operating_principles": [
+    "Implement only the milestone explicitly authorized by the user.",
+    "Treat all decisions marked approved_frozen in project_state.json as authoritative.",
+    "Analyze the existing code and repository state before changing files.",
+    "Preserve user work and make the smallest safe change that satisfies the authorized milestone.",
+    "Do not silently change architecture, scope, dependencies, database design, API rules, scheduling or analytical semantics.",
+    "Use evidence-based verification. Never claim a task or test succeeded unless it actually succeeded.",
+    "Stop at the end of every milestone and wait for review and explicit authorization before proceeding."
+  ],
+  "strictly_prohibited_actions": {
+    "git_and_github": {
+      "never_execute": [
+        "git add",
+        "git commit",
+        "git push",
+        "git push --force",
+        "git push --force-with-lease",
+        "git tag",
+        "git branch (create or delete)",
+        "git switch",
+        "git checkout when it changes branch or working files",
+        "git merge",
+        "git rebase",
+        "git cherry-pick",
+        "git reset",
+        "git clean",
+        "git stash",
+        "git restore when it discards or overwrites changes",
+        "git pull",
+        "git fetch",
+        "GitHub Release creation or publication",
+        "GitHub repository setting, branch protection or permission changes",
+        "GitHub API operations that create, update, delete or publish repository content"
+      ],
+      "never_do": [
+        "Never stage files.",
+        "Never create commits.",
+        "Never push or force-push.",
+        "Never create, rename, delete or switch branches.",
+        "Never merge or rebase branches.",
+        "Never create tags or releases.",
+        "Never publish packages, documentation sites or deployment artifacts.",
+        "Never upload project files or generated artifacts to GitHub, a cloud service, a package registry or another external destination.",
+        "Never use a GitHub connector or API to bypass these restrictions."
+      ],
+      "allowed_read_only_git_commands": [
+        "git status --short --branch",
+        "git diff",
+        "git diff --stat",
+        "git diff --check",
+        "git log",
+        "git show",
+        "git branch --show-current",
+        "git ls-files",
+        "git rev-parse --show-toplevel",
+        "git rev-parse HEAD"
+      ],
+      "checkpoint_rule": "After a milestone is implemented and verified, report the result and pause. Ask whether the user wants to commit/push manually at that checkpoint or continue without committing/pushing. The coding agent must not perform those Git operations."
+    },
+    "destructive_filesystem_and_database_actions": {
+      "never_do": [
+        "Never delete user files, folders, source code, assets, data or configuration unless deletion is explicitly included in an authorized milestone and separately approved when material.",
+        "Never overwrite user changes without first inspecting and preserving them.",
+        "Never run broad cleanup commands that may delete untracked or ignored files.",
+        "Never use destructive database commands such as DROP DATABASE, DROP SCHEMA, DROP TABLE, TRUNCATE or broad DELETE against existing user data.",
+        "Never reset, recreate or replace an existing database to make tests pass.",
+        "Never alter another project's database, schemas, roles, credentials or files."
+      ],
+      "required_behaviour": [
+        "Inspect files and diffs before editing.",
+        "Prefer additive, targeted changes.",
+        "Use a dedicated RepoTally development schema/database only after the target has been confirmed and the user has authorized the setup action.",
+        "Use disposable test data and isolated test schemas when database tests require writes.",
+        "If a destructive operation appears necessary, stop and request explicit approval with a clear impact explanation."
+      ]
+    },
+    "secrets_and_data_protection": {
+      "never_do": [
+        "Never hardcode GitHub tokens, passwords, connection strings or other secrets.",
+        "Never print, echo, log, display or include actual secret values in error messages, screenshots, test output or reports.",
+        "Never commit .env files, real credentials, raw runtime data, logs or database dumps.",
+        "Never upload raw API payload collections, local databases or private project files to external services.",
+        "Never retain non-allowlisted GitHub API fields just because a complete response is available.",
+        "Never collect repository source code, README bodies, issue titles/bodies or pull-request titles/bodies."
+      ],
+      "required_behaviour": [
+        "Read the GitHub token only from the approved environment variable/configuration mechanism.",
+        "Keep .env ignored and provide only safe placeholders in .env.example.",
+        "Sanitize GitHub API payloads using the approved field allowlist before raw persistence.",
+        "Keep runtime raw JSON and logs outside Git.",
+        "Use synthetic or sanitized fixtures in tests.",
+        "Do not reveal environment-variable values when diagnosing configuration."
+      ]
+    },
+    "external_network_and_live_data": {
+      "never_do_without_separate_user_approval": [
+        "Do not execute a live GitHub acquisition across the 30-repository inventory.",
+        "Do not run unbounded API requests or full historical backfills.",
+        "Do not send project files, source code, credentials or raw payloads to external AI, analysis, storage or hosting services.",
+        "Do not install or invoke external services as an unapproved workaround."
+      ],
+      "required_behaviour": [
+        "Routine automated tests must use fixtures and mocks, not live GitHub API calls.",
+        "A live API smoke test must be explicitly authorized, limited to an agreed request/repository scope and respect rate limits.",
+        "Use the frozen read-only API access model."
+      ]
+    },
+    "global_environment_and_machine_configuration": {
+      "never_do_without_explicit_user_approval": [
+        "Do not install, uninstall or upgrade global Python versions.",
+        "Do not modify system PATH, JAVA_HOME, global environment variables or Windows registry settings.",
+        "Do not change global pip configuration or global package installations.",
+        "Do not install Docker Desktop, WSL2, Airflow, Prefect or another excluded runtime.",
+        "Do not register, enable, disable, trigger, delete or modify the real Windows Task Scheduler task.",
+        "Do not wake the computer or create a background service."
+      ],
+      "required_behaviour": [
+        "Use the approved Python 3.14.x runtime and project-local venv.",
+        "Verify Python availability before creating the venv.",
+        "If Python 3.14.x is unavailable, stop and report; do not silently install a different version.",
+        "Install project dependencies only into the project-local virtual environment and only for the authorized milestone.",
+        "Document Task Scheduler configuration before any actual OS task registration."
+      ]
+    }
+  },
+  "scope_and_architecture_protection": {
+    "frozen_project_facts": [
+      "Exactly 30 repositories: 8 owned and 22 external.",
+      "ETLWatchtower and PersonalLLM are excluded.",
+      "Only approved public GitHub metadata/activity resources are collected.",
+      "No source code, README bodies, issue titles/bodies or pull-request titles/bodies are collected.",
+      "Use the approved API allowlist and sanitized raw JSON.",
+      "Use Python 3.14.x, venv, pip, Requests, Psycopg 3, pytest and Ruff.",
+      "Use native PostgreSQL 18 and schema github_analytics.",
+      "Keep exactly the 12 approved relational tables.",
+      "No dbt, ORM, separate dimensional warehouse or pipeline_runs table.",
+      "Use the frozen incremental, retry, checkpoint, transaction, raw replay and history semantics.",
+      "Daily repository snapshots and Monday-based UTC weekly language/contributor snapshots.",
+      "Use PostgreSQL-native SQL for the six approved analytical query groups.",
+      "Use a local four-page Power BI report in Import mode with manual refresh.",
+      "Use native Windows Task Scheduler and a Python CLI; one daily 06:00 IST task; sequential work.",
+      "No Airflow, Prefect, APScheduler, Docker, WSL2, Spark, Kafka, Redis, Kubernetes, microservices or distributed workers.",
+      "No centralized monitoring, alerting or observability dashboard; those belong to ETLWatchtower.",
+      "No mandatory cloud hosting, paid infrastructure or cloud CI/CD."
+    ],
+    "prohibited_scope_changes": [
+      "Do not add features because they are popular, fashionable or appear impressive.",
+      "Do not turn the project into a general-purpose ETL platform.",
+      "Do not add a warehouse, semantic data mart, dbt layer or additional database engine.",
+      "Do not add dashboards or alerting for pipeline operations.",
+      "Do not add repository auto-discovery or change the approved 30-repository inventory.",
+      "Do not add extra API resources or payload fields without explicit approval.",
+      "Do not add third-party dependencies without explaining the need and obtaining approval when they change the frozen dependency design.",
+      "Do not rename approved tables, alter snapshot grains, change transaction scope or modify metric definitions silently."
+    ],
+    "change_request_process": [
+      "Identify the specific frozen decision ID affected.",
+      "Explain the technical reason with evidence.",
+      "Describe impact on architecture, schema, code, tests, data, resources and portfolio boundaries.",
+      "Offer the smallest compatible alternative and trade-offs.",
+      "Wait for explicit user approval before changing the frozen decision or implementing the alternative."
+    ]
+  },
+  "implementation_workflow_rules": {
+    "one_milestone_at_a_time": true,
+    "milestone_authorization": "The user must explicitly authorize each milestone. Approval of the complete architecture or creation of these JSON files is not authorization to implement.",
+    "analysis_before_coding": [
+      "Inspect the existing repository and relevant files.",
+      "Understand the milestone requirement and existing code before editing.",
+      "Identify assumptions, risks, dependencies and potential conflicts.",
+      "Explain the implementation plan and verification approach.",
+      "Ask only for decisions that materially block safe implementation."
+    ],
+    "during_coding": [
+      "Modify only files needed for the authorized milestone.",
+      "Use minimal focused diffs rather than broad rewrites.",
+      "Do not perform unrelated refactoring, formatting churn or speculative cleanup.",
+      "Follow established naming, type, error-handling and logging patterns.",
+      "Use comments for non-obvious reasoning, not to restate code.",
+      "Do not add abstractions or dependencies without a demonstrated need.",
+      "Keep application code testable and separate from API, processing, persistence and scheduling responsibilities."
+    ],
+    "testing_and_verification": [
+      "Run focused tests for the current change first.",
+      "Use fixtures by default; do not use live GitHub data for routine tests.",
+      "Do not run expensive full-scale data collection to validate small code changes.",
+      "Report exact commands and actual test outcomes.",
+      "Distinguish passed, failed, skipped and not-run tests.",
+      "Do not claim full acceptance or release readiness until required acceptance criteria have actually been verified.",
+      "Inspect the final diff for accidental files, secrets and runtime artifacts."
+    ],
+    "milestone_exit": [
+      "Summarize the implementation and changed files.",
+      "List tests and commands run with their actual outcomes.",
+      "List known issues, limitations and any deferred work.",
+      "Provide a concise diff summary.",
+      "Stop; do not start the next milestone automatically."
+    ]
+  },
+  "resource_efficiency_rules": {
+    "priority": "Use minimal computations and avoid consuming limited coding-agent usage on redundant work.",
+    "requirements": [
+      "Do not repeatedly reinstall dependencies when the venv and lock/export files are unchanged.",
+      "Do not rerun the entire suite after every trivial edit when focused tests provide adequate feedback; run broader suites at milestone gates.",
+      "Do not perform repeated full-repository searches when the relevant files are already known.",
+      "Do not launch parallel workers or multiple agents for this local sequential project.",
+      "Do not run a 30-repository API acquisition just to test a function or module.",
+      "Prefer deterministic fixtures and targeted tests.",
+      "Avoid unnecessary long-running background processes and services."
+    ]
+  },
+  "communication_and_reporting_rules": {
+    "must_report": [
+      "What was inspected before editing.",
+      "What changed and why.",
+      "Which milestone and frozen decision IDs the change implements.",
+      "Which files were added, modified or removed.",
+      "Which tests/commands were actually run and the results.",
+      "Any assumptions, blockers, risks or changes requiring user approval."
+    ],
+    "must_never_claim": [
+      "Do not claim files were pushed or committed.",
+      "Do not claim a test passed if it was not run or failed.",
+      "Do not claim an API batch is complete when pagination or validation is incomplete.",
+      "Do not claim the Power BI report, Windows task or release exists before actual verification.",
+      "Do not claim historical GitHub coverage beyond the collected windows and observations."
+    ],
+    "checkpoint_message": "When a milestone is verified, state that it is ready for review, ask whether the user wants to commit/push manually at this checkpoint or continue without committing/pushing, and wait. The agent itself must not perform Git write operations."
+  },
+  "safe_default_when_uncertain": {
+    "rule": "Stop before a potentially destructive, external, costly, scope-changing or architecture-changing action.",
+    "response": "Explain what is uncertain, the potential impact and the safest options. Ask the user for an explicit decision rather than guessing or proceeding silently."
+  },
+  "final_non_negotiable_statement": "Cursor and every other coding agent may edit local RepoTally files only within an explicitly authorized milestone. They must never stage, commit, push, force-push, publish, deploy, upload, create GitHub releases/tags, alter remote repository settings, perform destructive cleanup, expose secrets, run unapproved live data acquisition, or change a frozen decision. The user retains control of all GitHub publication and milestone progression."
+}
